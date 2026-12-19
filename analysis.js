@@ -1,0 +1,130 @@
+// Pure analysis of a pose time series (no DOM). Used by app.js and by test.mjs.
+// series: [{t: seconds, lm: [{x,y,visibility}] (33 MediaPipe pose landmarks, normalized) | null}]
+
+export const DEFAULT_TH = {
+  gFkMin: 105, gFkMax: 140,   // en garde: front knee angle (deg)
+  gBkMin: 115, gBkMax: 155,   // en garde: back knee angle (deg)
+  gWMin: 0.6, gWMax: 1.0,     // en garde: foot distance / leg length
+  leanMax: 12,                // torso lean from vertical (deg), garde
+  lBkMin: 155,                // lunge: back knee at least this straight (deg)
+  lShinMax: 15,               // lunge: front shin forward tilt max (deg)
+  lKotMax: 0.02,              // lunge: knee ahead of toes, max (x leg length)
+  elbowExt: 155,              // weapon arm counts as extended from this elbow angle (deg)
+  bobMax: 3.0                 // hip height wobble while moving, std in % of leg length
+};
+
+const SIDES = {
+  L: { hip: 23, knee: 25, ank: 27, heel: 29, toe: 31, sh: 11, el: 13, wr: 15 },
+  R: { hip: 24, knee: 26, ank: 28, heel: 30, toe: 32, sh: 12, el: 14, wr: 16 }
+};
+
+const median = a => { const s = a.filter(Number.isFinite).sort((x, y) => x - y); if (!s.length) return NaN; const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const mean = a => { const s = a.filter(Number.isFinite); return s.length ? s.reduce((x, y) => x + y, 0) / s.length : NaN; };
+const std = a => { const s = a.filter(Number.isFinite); if (s.length < 2) return NaN; const m = mean(s); return Math.sqrt(mean(s.map(v => (v - m) ** 2))); };
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+export function angle(a, b, c) { // angle at b, degrees
+  const v1 = { x: a.x - b.x, y: a.y - b.y }, v2 = { x: c.x - b.x, y: c.y - b.y };
+  const d = Math.hypot(v1.x, v1.y) * Math.hypot(v2.x, v2.y); if (!d) return NaN;
+  return Math.acos(Math.max(-1, Math.min(1, (v1.x * v2.x + v1.y * v2.y) / d))) * 180 / Math.PI;
+}
+function smooth(arr, k = 2) { // centered moving average, ignores NaN
+  return arr.map((_, i) => mean(arr.slice(Math.max(0, i - k), i + k + 1)));
+}
+
+export function analyze(series, { hand = 'R', W = 1, H = 1, th = DEFAULT_TH } = {}) {
+  const wsd = hand === 'L' ? 'L' : 'R', osd = wsd === 'R' ? 'L' : 'R';
+  const pts = series.map(f => f.lm ? f.lm.map(p => ({ x: p.x * W, y: p.y * H, v: p.visibility ?? 1 })) : null);
+  const need = [23, 24, 25, 26, 27, 28];
+  const ok = pts.map(P => !!P && need.every(i => P[i].v >= 0.5));
+  const nValid = ok.filter(Boolean).length;
+  const quality = series.length ? nValid / series.length : 0;
+  if (nValid < 10) return { ok: false, quality, reason: 'few' };
+
+  // facing direction: the weapon-side ankle is normally the front one
+  const dir = Math.sign(median(pts.map((P, i) => ok[i] ? P[SIDES[wsd].ank].x - P[SIDES[osd].ank].x : NaN))) || 1;
+  const L = median(pts.map((P, i) => ok[i] ? (dist(P[23], P[25]) + dist(P[25], P[27]) + dist(P[24], P[26]) + dist(P[26], P[28])) / 2 : NaN));
+
+  const fr = series.map((f, i) => {
+    const P = pts[i]; if (!ok[i]) return { t: f.t, ok: false };
+    // front leg = the leg whose ankle is further forward (handles left/right label swaps)
+    const fs = (P[SIDES.R.ank].x - P[SIDES.L.ank].x) * dir >= 0 ? 'R' : 'L';
+    const F = SIDES[fs], Bk = SIDES[fs === 'R' ? 'L' : 'R'], A = SIDES[wsd];
+    const hip = { x: (P[23].x + P[24].x) / 2, y: (P[23].y + P[24].y) / 2 };
+    const sh = { x: (P[11].x + P[12].x) / 2, y: (P[11].y + P[12].y) / 2 };
+    const armVis = [A.sh, A.el, A.wr].every(j => P[j].v >= 0.5);
+    const toeVis = P[F.toe].v >= 0.5;
+    return {
+      t: f.t, ok: true, front: fs,
+      w: (P[F.ank].x - P[Bk.ank].x) * dir / L,
+      fk: angle(P[F.hip], P[F.knee], P[F.ank]),
+      bk: angle(P[Bk.hip], P[Bk.knee], P[Bk.ank]),
+      el: armVis ? angle(P[A.sh], P[A.el], P[A.wr]) : NaN,
+      hipY: hip.y / L,
+      fa: P[F.ank].x * dir / L,
+      shin: Math.atan2((P[F.knee].x - P[F.ank].x) * dir, P[F.ank].y - P[F.knee].y) * 180 / Math.PI,
+      kot: toeVis ? (P[F.knee].x - P[F.toe].x) * dir / L : NaN,
+      lean: Math.atan2((sh.x - hip.x) * dir, hip.y - sh.y) * 180 / Math.PI
+    };
+  });
+  const col = k => fr.map(f => f.ok ? f[k] : NaN);
+  const ws = smooth(col('w')), fas = smooth(col('fa'), 1), els = smooth(col('el'), 1);
+
+  // lunges = clear peaks of stance width
+  const g0 = median(ws);
+  const thr = Math.max(g0 * 1.5, g0 + 0.35);
+  let peaks = [];
+  for (let i = 1; i < fr.length - 1; i++) {
+    if (!(ws[i] > thr)) continue;
+    if (ws[i] >= (ws[i - 1] ?? -1) && ws[i] >= (ws[i + 1] ?? -1)) peaks.push(i);
+  }
+  const merged = [];
+  for (const i of peaks) {
+    const last = merged.at(-1);
+    if (last !== undefined && fr[i].t - fr[last].t < 0.7) { if (ws[i] > ws[last]) merged[merged.length - 1] = i; }
+    else merged.push(i);
+  }
+  const lunges = merged.map(i => {
+    const tp = fr[i].t, win = fr.map((f, j) => j).filter(j => j <= i && fr[j].t >= tp - 1.2);
+    // front foot start: last moment before the peak when the front foot was still near its start point
+    let footStart = NaN, armTime = NaN;
+    const faMin = Math.min(...win.map(j => fas[j]).filter(Number.isFinite));
+    for (const j of win) if (fas[j] <= faMin + 0.05) footStart = fr[j].t;
+    // arm extended: first moment from the window start to just after the peak when the elbow is extended
+    const aw = fr.map((f, j) => j).filter(j => fr[j].t >= tp - 1.2 && fr[j].t <= tp + 0.3);
+    const elSeen = aw.some(j => Number.isFinite(els[j]));
+    for (const j of aw) if (els[j] >= th.elbowExt) { armTime = fr[j].t; break; }
+    const f = fr[i];
+    let armFirst = null;
+    if (Number.isFinite(footStart) && elSeen) armFirst = Number.isFinite(armTime) ? armTime <= footStart + 0.04 : false;
+    return {
+      t: tp, w: ws[i], bk: f.bk, fk: f.fk, shin: f.shin, kot: f.kot, lean: f.lean,
+      armFirst, armLead: Number.isFinite(armTime) && Number.isFinite(footStart) ? footStart - armTime : NaN,
+      okBk: f.bk >= th.lBkMin,
+      okShin: f.shin <= th.lShinMax,
+      okKot: Number.isFinite(f.kot) ? f.kot <= th.lKotMax : null
+    };
+  });
+
+  // en garde frames: away from lunges and close to the usual stance width
+  const near = t => lunges.some(l => Math.abs(l.t - t) < 0.7);
+  const gIdx = fr.map((f, i) => i).filter(i => fr[i].ok && !near(fr[i].t) && Math.abs(ws[i] - g0) < 0.25 * g0);
+  const pick = (k, idx) => idx.map(i => fr[i][k]);
+  const garde = {
+    n: gIdx.length,
+    fk: median(pick('fk', gIdx)), bk: median(pick('bk', gIdx)), w: median(gIdx.map(i => ws[i])), lean: median(pick('lean', gIdx))
+  };
+  garde.okFk = garde.fk >= th.gFkMin && garde.fk <= th.gFkMax;
+  garde.okBk = garde.bk >= th.gBkMin && garde.bk <= th.gBkMax;
+  garde.okW = garde.w >= th.gWMin && garde.w <= th.gWMax;
+  garde.okLean = Math.abs(garde.lean) <= th.leanMax;
+
+  // hip height wobble while moving (outside lunges)
+  const mIdx = fr.map((f, i) => i).filter(i => fr[i].ok && !near(fr[i].t));
+  const bob = std(smooth(pick('hipY', mIdx), 1)) * 100;
+
+  return {
+    ok: true, quality, dir, L, frames: fr, ws, lunges, garde,
+    bob, okBob: Number.isFinite(bob) ? bob <= th.bobMax : null,
+    duration: series.length ? series.at(-1).t - series[0].t : 0
+  };
+}
