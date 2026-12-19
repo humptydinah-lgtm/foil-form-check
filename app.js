@@ -1,10 +1,5 @@
 import { analyze, DEFAULT_TH } from './analysis.js';
-
-const MP_VER = '0.10.21';
-const LOCAL = new URLSearchParams(location.search).has('local'); // dev: serve MediaPipe from ./vendor
-const MP_BASE = LOCAL ? new URL('./vendor/', location.href).href : `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}/`;
-const MODEL = LOCAL ? new URL('./vendor/pose_landmarker_lite.task', location.href).href
-  : 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+import { getLandmarker as loadModel, detect as detectOn, drawPose as drawOn, fullBody, pickRecorderType } from './pose.js';
 
 const $ = id => document.getElementById(id);
 const vid = $('vid'), ov = $('ov'), ctx = ov.getContext('2d');
@@ -37,51 +32,10 @@ $('th').addEventListener('click', e => {
   if (e.target.id !== 'thReset') return; th = { ...DEFAULT_TH }; try { localStorage.removeItem('ffc-th'); } catch (e) {} drawTh(); if (lastSeries) runAnalysis(lastSeries, false);
 });
 
-/* ---------- model ---------- */
-let landmarker = null, lastTs = 0;
-async function getLandmarker() {
-  if (landmarker) return landmarker;
-  msg('骨格推定モデルを読み込み中…（初回のみ、通信環境で数十秒）');
-  const { FilesetResolver, PoseLandmarker } = await import(MP_BASE + 'vision_bundle.mjs');
-  const fs = await FilesetResolver.forVisionTasks(MP_BASE + 'wasm');
-  const opts = d => ({ baseOptions: { modelAssetPath: MODEL, delegate: d }, runningMode: 'VIDEO', numPoses: 1, minPoseDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
-  try { landmarker = await PoseLandmarker.createFromOptions(fs, opts('GPU')); }
-  catch (e) { landmarker = await PoseLandmarker.createFromOptions(fs, opts('CPU')); }
-  return landmarker;
-}
-function detect(ts) {
-  lastTs = Math.max(lastTs + 1, Math.round(ts));
-  const r = landmarker.detectForVideo(vid, lastTs);
-  return r.landmarks?.[0] ? r.landmarks[0].map(p => ({ x: p.x, y: p.y, visibility: p.visibility ?? 1 })) : null;
-}
-
-/* ---------- overlay ---------- */
-const BONES = [[11, 12], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [27, 29], [29, 31], [27, 31], [24, 26], [26, 28], [28, 30], [30, 32], [28, 32], [11, 13], [13, 15], [12, 14], [14, 16]];
-function fitCanvas() {
-  const r = ov.getBoundingClientRect(), d = devicePixelRatio || 1;
-  if (ov.width !== Math.round(r.width * d) || ov.height !== Math.round(r.height * d)) { ov.width = Math.round(r.width * d); ov.height = Math.round(r.height * d); }
-  // the video is letterboxed by object-fit: contain
-  const vw = vid.videoWidth || 16, vh = vid.videoHeight || 9, s = Math.min(ov.width / vw, ov.height / vh);
-  return { s, ox: (ov.width - vw * s) / 2, oy: (ov.height - vh * s) / 2, vw, vh, d };
-}
-function drawPose(lm, frame) {
-  const g = fitCanvas(); ctx.clearRect(0, 0, ov.width, ov.height); if (!lm) return;
-  const P = i => [g.ox + lm[i].x * g.vw * g.s, g.oy + lm[i].y * g.vh * g.s];
-  const hand = $('hand').value, front = frame?.front;
-  const sideOf = i => (i % 2 ? 'L' : 'R');
-  ctx.lineCap = 'round'; ctx.lineWidth = 4 * g.d;
-  for (const [a, b] of BONES) {
-    if ((lm[a].visibility ?? 1) < 0.4 || (lm[b].visibility ?? 1) < 0.4) continue;
-    const legBone = b >= 25, armBone = b >= 13 && b <= 16;
-    let c = '#ffffff';
-    if (legBone && front) c = sideOf(b) === front ? '#ff4d5e' : '#8fb4ff';
-    if (armBone && sideOf(b) === hand) c = '#3ddc7a';
-    ctx.strokeStyle = c; ctx.beginPath(); ctx.moveTo(...P(a)); ctx.lineTo(...P(b)); ctx.stroke();
-  }
-  ctx.fillStyle = '#fff';
-  for (const i of [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 31, 32]) if ((lm[i].visibility ?? 1) >= 0.4) { const [x, y] = P(i); ctx.beginPath(); ctx.arc(x, y, 4 * g.d, 0, 7); ctx.fill(); }
-}
-function fullBody(lm) { return !!lm && [11, 12, 23, 24, 25, 26, 27, 28].every(i => (lm[i].visibility ?? 0) >= 0.5) && lm.every(p => p.x > -0.02 && p.x < 1.02); }
+/* ---------- model + overlay (pose.js) ---------- */
+function getLandmarker() { msg('骨格推定モデルを読み込み中…（初回のみ、通信環境で数十秒）'); return loadModel(); }
+const detect = ts => detectOn(vid, ts);
+const drawPose = (lm, frame) => drawOn(ov, vid, lm, { hand: $('hand').value, front: frame?.front });
 
 /* ---------- camera + recording ---------- */
 let stream = null, liveOn = false, rec = null, chunks = [], recSeries = null, recStart = 0;
@@ -110,8 +64,7 @@ function liveLoop(now) {
 }
 $('recBtn').addEventListener('click', () => {
   if (rec) { rec.stop(); return; }
-  const types = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
-  const type = types.find(t => window.MediaRecorder?.isTypeSupported?.(t));
+  const type = pickRecorderType();
   try { rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined); } catch (e) { msg('この端末では録画できない。「動画を選ぶ」から撮影済みの動画を使う。'); return; }
   chunks = []; recSeries = []; recStart = performance.now();
   rec.ondataavailable = e => e.data.size && chunks.push(e.data);

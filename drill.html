@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>フルーレ・フットワーク</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1115);--ink:light-dark(#15171b,#eef0f3);--sub:light-dark(#5b6170,#a3a9b6);--steel:light-dark(#2b2f36,#1b1e24);--line:light-dark(#d9dce2,#2c313a);--soft:light-dark(#f2f3f5,#181b21);--red:#d7263d;--green:#1fa34a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{background:var(--steel);color:#fff;padding-block:14px}
+header .wrap{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+h1{font:800 clamp(28px,5vw,40px)/1.05 "Barlow Condensed",sans-serif;margin:0}
+header small{color:#c9ced8;font-size:14px}header a{color:#fff}
+.camBox{max-width:720px;margin:14px auto 0;text-align:center}
+.camT{display:inline-flex;gap:10px;align-items:center;font-weight:700;min-height:44px;cursor:pointer}
+.camT input{width:22px;height:22px;accent-color:var(--green)}
+.camBox select{font:16px "Noto Sans JP",sans-serif;min-height:40px;border-radius:8px;margin-left:8px}
+.view{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:16/9;margin-top:10px}
+.view video,.view canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#cstat{position:absolute;left:10px;top:10px;padding:4px 10px;border-radius:6px;font-size:14px;font-weight:700;background:#000a}
+#cmsg{color:#c9ced8;font-size:14px;margin:8px 0 0;min-height:1.4em}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;margin:14px 0}
+.card{border:1px solid var(--line);border-radius:12px;padding:14px}
+.card b{display:block;font:800 40px/1 "Barlow Condensed",sans-serif;color:var(--red)}
+.card span{font-size:13px;color:var(--sub)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+td button{min-height:36px;padding:0 12px;background:var(--soft);color:var(--ink);border-color:var(--line);font-size:14px}
+.warn{border-left:4px solid #c77700;padding:6px 12px;margin:0 0 12px;background:var(--soft)}
+.ng{color:var(--red);font-weight:700}.okc{color:var(--green);font-weight:700}
+h2{font:800 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
+.stage{background:var(--steel);color:#fff;padding-top:8px}
+.lights{display:flex;justify-content:space-between;gap:12px;margin-bottom:10px}
+.lamp{flex:1;height:10px;border-radius:5px;background:#3a3f48;transition:background .15s}
+.lamp.on.r{background:var(--red)}.lamp.on.g{background:var(--green)}
+#cmd{font:800 clamp(54px,13vw,128px)/1 "Barlow Condensed",sans-serif;text-align:center;margin:8px 0 4px;letter-spacing:.01em;min-height:1em}
+#kana{text-align:center;font-size:clamp(18px,3.4vw,24px);font-weight:700;min-height:1.5em}
+#ja{text-align:center;color:#c9ced8;font-size:16px;min-height:3em;max-width:640px;margin:4px auto 0}
+.status{display:flex;justify-content:center;gap:clamp(16px,5vw,48px);margin:14px 0 6px;flex-wrap:wrap}
+.status div{text-align:center}
+.status b{display:block;font:800 40px/1 "Barlow Condensed",sans-serif}
+.status span{color:#c9ced8;font-size:13px}
+svg#art{display:block;width:100%;height:clamp(200px,34vw,300px);margin-top:6px}
+svg#piste{display:block;width:100%;height:96px;margin-top:10px}
+.ctrl{display:flex;gap:12px;justify-content:center;margin:16px 0 4px;flex-wrap:wrap}
+button{font:700 16px "Noto Sans JP",sans-serif;min-height:48px;padding:0 22px;border-radius:10px;border:2px solid transparent;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #4b8dff;outline-offset:2px}
+#go{background:var(--green);color:#fff;min-width:160px;font-size:18px}
+#go.stop{background:var(--red)}
+#pause{background:transparent;color:#fff;border-color:#6b717d}
+#voiceNote{text-align:center;color:#c9ced8;font-size:13px;margin:6px 0 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px}
+.lv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.lv button{background:var(--soft);color:var(--ink);border-color:var(--line);padding:6px 4px;line-height:1.2}
+.lv button[aria-pressed=true]{background:var(--steel);color:#fff;border-color:var(--steel)}
+.lv small{display:block;font-weight:400;font-size:13px}
+.moves{display:grid;gap:6px}
+.mv{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.mv input{width:22px;height:22px;accent-color:var(--red)}
+.mv b{font:600 21px/1.1 "Barlow Condensed",sans-serif}
+.mv .k{font-size:13px;color:var(--sub)}
+.mv .tag{font-size:13px;color:var(--sub);white-space:nowrap}
+.mv.off{opacity:.45}
+.mv label{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;cursor:pointer}
+.mv .see{min-height:40px;padding:0 14px;background:var(--soft);color:var(--ink);border-color:var(--line);font-size:14px}
+.mv p{grid-column:1/4;margin:0;font-size:14px;color:var(--sub)}
+.set{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 14px;align-items:center}
+.set label{font-size:15px}
+.set input,.set select{font:16px "Noto Sans JP",sans-serif;width:110px;min-height:44px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.set .chk{width:22px;height:22px;min-height:0;justify-self:end;accent-color:var(--red)}
+.hint{font-size:14px;color:var(--sub);margin:10px 0 0}
+#log{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+#log li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px;flex-wrap:wrap}
+.week{display:flex;gap:24px;margin-bottom:12px;flex-wrap:wrap}
+.week b{display:block;font:800 40px/1 "Barlow Condensed",sans-serif;color:var(--red)}
+.week span{font-size:13px;color:var(--sub)}
+footer{font-size:13px;color:var(--sub)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap"><h1>フルーレ・フットワーク</h1><small>フランス語の号令で動く練習・<a href="./">フォームチェックへ</a></small></div></header>
+
+<section class="band stage"><div class="wrap">
+  <div class="lights"><div class="lamp r" id="lampR"></div><div class="lamp g" id="lampG"></div></div>
+  <div id="cmd">En garde</div>
+  <div id="kana">アン・ギャルド</div>
+  <div id="ja">構えの姿勢。レベルと時間を選んで「スタート」を押す。下の技の「見る」で動きを確認できる。</div>
+  <svg id="art" role="img" aria-label="フェンサーの動きのアニメーション"></svg>
+  <div class="status">
+    <div><b id="phase">準備</b><span>状態</span></div>
+    <div><b id="clock">0:30</b><span>残り</span></div>
+    <div><b id="setNo">1/5</b><span>セット</span></div>
+    <div><b id="count">0</b><span>号令数</span></div>
+  </div>
+  <svg id="piste" role="img" aria-label="ピスト上の現在位置"></svg>
+  <div class="ctrl"><button id="go" type="button">スタート</button><button id="pause" type="button">一時停止</button></div>
+  <p id="voiceNote">音声：確認中</p>
+  <div class="camBox">
+    <label class="camT"><input type="checkbox" id="camOn"> カメラで撮影して判定する</label>
+    <select id="hand" aria-label="利き手"><option value="R">右利き</option><option value="L">左利き</option></select>
+    <select id="facing" aria-label="カメラ"><option value="environment">背面カメラ</option><option value="user">前面カメラ</option></select>
+    <div class="view" id="view" hidden><video id="cv" playsinline muted></video><canvas id="cov"></canvas><div id="cstat"></div></div>
+    <p id="cmsg">スマホを真横・2.5〜4m先に固定し、全身が入るようにする。</p>
+  </div>
+</div></section>
+
+<section class="band" id="dres" hidden><div class="wrap">
+  <h2>撮影した練習の判定</h2>
+  <div id="dwarn"></div>
+  <div class="cards" id="dcards"></div>
+  <div class="view" style="max-width:820px"><video id="pv" playsinline muted controls></video><canvas id="pov"></canvas></div>
+  <p class="hint">反応時間は「号令が出た瞬間」から「腰か足幅がはっきり動き始めた瞬間」まで。端末の読み上げの遅れ（0.1〜0.3秒程度、端末で違う）を含む。方向は進む号令・下がる号令だけ判定する。</p>
+  <div class="scroll"><table id="dtab"></table></div>
+</div></section>
+
+<section class="band"><div class="wrap grid">
+  <div>
+    <h2>レベルと技</h2>
+    <div class="lv" id="lv"></div>
+    <div class="moves" id="moves"></div>
+    <p class="hint">レベルを選ぶと、そのレベル以下の技が全部入る。チェックを外すと個別に除外できる。</p>
+  </div>
+  <div>
+    <h2>時間設定</h2>
+    <div class="set">
+      <label for="work">動く時間（秒）</label><input id="work" type="number" min="10" max="300" step="5" value="30">
+      <label for="rest">休む時間（秒）</label><input id="rest" type="number" min="5" max="180" step="5" value="15">
+      <label for="sets">セット数</label><input id="sets" type="number" min="1" max="20" value="5">
+      <label for="minI">号令の間隔・最短（秒）</label><input id="minI" type="number" min="0.8" max="8" step="0.1" value="1.5">
+      <label for="maxI">号令の間隔・最長（秒）</label><input id="maxI" type="number" min="1" max="10" step="0.1" value="3">
+      <label for="rate">読み上げ速度</label><select id="rate"><option value="0.85">ゆっくり</option><option value="1" selected>ふつう</option><option value="1.2">速い</option></select>
+      <label for="halte">「Halte」（止まれ）を混ぜる</label><input id="halte" class="chk" type="checkbox" checked>
+      <label for="showJa">日本語の説明を表示</label><input id="showJa" class="chk" type="checkbox" checked>
+    </div>
+    <p class="hint">ピスト（全長14m）からはみ出しそうになると、前に進む号令／下がる号令を自動で止めて中央に戻す。</p>
+
+    <h2 style="margin-top:28px">練習の記録</h2>
+    <div class="week"><div><b id="wkN">0</b><span>今週の回数</span></div><div><b id="wkM">0</b><span>今週の動いた分数</span></div></div>
+    <ul id="log"></ul>
+    <p class="hint" id="logNote">記録：接続中</p>
+  </div>
+</div></section>
+
+<footer class="band"><div class="wrap">後退の号令はすべて Rompez（ロンペ）。Rompez petit / Rompez grand / Double rompez、Petite marche / Grande marche と組み合わせ技（例：Bond arrière-fente）は、フランス語でそのまま意味が通る説明的な呼び方。クラブによっては別の呼び方をすることがある。</div></footer>
+
+<script type="module">
+import { analyzeDrill } from './analysis.js';
+import { getLandmarker, detect, drawPose, fullBody, pickRecorderType } from './pose.js';
+{
+const MOVES=[
+ {id:'marche',fr:'Marche',k:'マルシェ',ja:'前進。前足から出し、後ろ足を引きつける。',lv:1,dx:.6,t:0},
+ {id:'retraite',fr:'Rompez',k:'ロンペ',ja:'後退。後ろ足から下がり、前足を引きつける。',lv:1,dx:-.6,t:0},
+ {id:'pmarche',fr:'Petite marche',k:'プティット・マルシェ',ja:'小さい前進。足半分くらいの短い一歩。間合いの微調整。',lv:1,dx:.3,t:0},
+ {id:'gmarche',fr:'Grande marche',k:'グランド・マルシェ',ja:'大きい前進。構えを崩さずに大きく一歩。',lv:1,dx:.9,t:.3},
+ {id:'pretraite',fr:'Rompez petit',k:'ロンペ・プティ',ja:'小さい後退。短く下がって間合いを外す。',lv:1,dx:-.3,t:0},
+ {id:'gretraite',fr:'Rompez grand',k:'ロンペ・グラン',ja:'大きい後退。大きく一歩下がる。',lv:1,dx:-.9,t:.3},
+ {id:'fente',fr:'Fente',k:'ファント',ja:'突き。腕を伸ばしてから前足を大きく踏み出す。終わったら構えに戻る。',lv:2,dx:0,t:1},
+ {id:'dmarche',fr:'Double marche',k:'ドゥブル・マルシェ',ja:'前進を2回続ける。',lv:2,dx:1.2,t:.8},
+ {id:'dretraite',fr:'Double rompez',k:'ドゥブル・ロンペ',ja:'後退を2回続ける。',lv:2,dx:-1.2,t:.8},
+ {id:'mfente',fr:'Marche-fente',k:'マルシェ・ファント',ja:'前進してすぐ突き。終わったら構えに戻る。',lv:2,dx:.6,t:1.3},
+ {id:'appel',fr:'Appel',k:'アペル',ja:'前足で床を強く踏み鳴らす。その場で。',lv:2,dx:0,t:0},
+ {id:'bav',fr:'Bond avant',k:'ボン・アヴァン',ja:'両足をそろえて前へ跳ぶ。低く速く。',lv:3,dx:.8,t:.3},
+ {id:'bar',fr:'Bond arrière',k:'ボン・アリエール',ja:'両足をそろえて後ろへ跳ぶ。',lv:3,dx:-.8,t:.3},
+ {id:'balestra',fr:'Balestra',k:'バレストラ',ja:'前足で小さく踏み切って前へ跳び、両足同時に着地。',lv:3,dx:.8,t:.3},
+ {id:'dmfente',fr:'Double marche-fente',k:'ドゥブル・マルシェ・ファント',ja:'前進2回から突き。終わったら構えに戻る。',lv:3,dx:1.2,t:1.8},
+ {id:'rav',fr:'Retour en avant',k:'ルトゥール・アン・ナヴァン',ja:'突きのあと、後ろ足を前に引きつけて構えに戻る（前へ戻る）。「Fente」の後にだけ出る。',lv:3,dx:1,t:.6,after:'fente'},
+ {id:'bfente',fr:'Balestra-fente',k:'バレストラ・ファント',ja:'バレストラから着地と同時に突き。',lv:4,dx:.8,t:1.5},
+ {id:'barfente',fr:'Bond arrière-fente',k:'ボン・アリエール・ファント',ja:'後ろへ跳んで、すぐ突き返す。',lv:4,dx:-.8,t:1.6},
+ {id:'rmfente',fr:'Rompez, marche, fente',k:'ロンペ・マルシェ・ファント',ja:'下がる→出る→突く。リズムを変えて相手を引き込む。',lv:4,dx:0,t:2},
+ {id:'fleche',fr:'Flèche',k:'フレッシュ',ja:'腕を伸ばして前足で踏み切り、走り抜ける突き。周りに人がいないことを確認してから。',lv:4,dx:2.5,t:2.5}
+];
+const HALTE={id:'halte',fr:'Halte',k:'アルト',ja:'止まれ。構えのままピタッと静止。',dx:0,t:.8};
+const LV=[['Lv1','基礎'],['Lv2','突き'],['Lv3','跳び'],['Lv4','組み合わせ']];
+const $=i=>document.getElementById(i);
+const st={lv:1,off:{}};
+try{Object.assign(st,JSON.parse(localStorage.getItem('fw-moves')||'{}'))}catch(e){}
+const saveSt=()=>{try{localStorage.setItem('fw-moves',JSON.stringify(st))}catch(e){}};
+
+function drawLv(){
+ $('lv').innerHTML=LV.map((l,i)=>`<button type="button" data-l="${i+1}" aria-pressed="${st.lv===i+1}">${l[0]}<small>${l[1]}</small></button>`).join('');
+ $('moves').innerHTML=MOVES.filter(m=>m.lv<=st.lv).map(m=>`<div class="mv${st.off[m.id]?' off':''}"><label><input type="checkbox" data-m="${m.id}" ${st.off[m.id]?'':'checked'}><span><b>${m.fr}</b><br><span class="k">${m.k}</span></span></label><span class="tag">Lv${m.lv}</span><button type="button" class="see" data-see="${m.id}">見る</button><p>${m.ja}</p></div>`).join('');
+}
+$('lv').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.lv=+b.dataset.l;saveSt();drawLv()});
+$('moves').addEventListener('click',e=>{const b=e.target.closest('[data-see]');if(!b||run)return;const m=MOVES.find(x=>x.id===b.dataset.see);show(m);play(m.id,0);document.querySelector('.stage').scrollIntoView({behavior:'smooth',block:'start'})});
+$('moves').addEventListener('change',e=>{const id=e.target.dataset.m;if(!id)return;if(e.target.checked)delete st.off[id];else st.off[id]=1;saveSt();drawLv()});
+drawLv();
+
+const F=['work','rest','sets','minI','maxI','rate','halte','showJa'];
+try{const s=JSON.parse(localStorage.getItem('fw-set')||'{}');F.forEach(f=>{if(s[f]!==undefined){const el=$(f);if(el.type==='checkbox')el.checked=s[f];else el.value=s[f]}})}catch(e){}
+document.querySelector('.set').addEventListener('change',()=>{const s={};F.forEach(f=>{const el=$(f);s[f]=el.type==='checkbox'?el.checked:el.value});try{localStorage.setItem('fw-set',JSON.stringify(s))}catch(e){};$('ja').style.visibility=$('showJa').checked?'visible':'hidden';if(!run)resetView()});
+$('ja').style.visibility=$('showJa').checked?'visible':'hidden';
+const num=(id,a,b)=>Math.min(b,Math.max(a,parseFloat($(id).value)||a));
+
+/* voice */
+let frVoice=null,tts=null;
+function pickVoice(){const v=speechSynthesis?.getVoices?.()||[];frVoice=v.find(x=>/^fr[-_]FR/i.test(x.lang))||v.find(x=>/^fr/i.test(x.lang))||null;noteVoice()}
+function noteVoice(){$('voiceNote').textContent=frVoice?`音声：${frVoice.name}（フランス語）`:tts?'音声：Claudeの音声（フランス語）':'音声：この端末にフランス語の音声が見つからない。文字表示のみ。'}
+if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}else noteVoice();
+function say(text){
+ const r=parseFloat($('rate').value);
+ if(frVoice){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.voice=frVoice;u.lang=frVoice.lang;u.rate=r;speechSynthesis.speak(u)}
+ else if(tts){tts.speak(text,{language:'fr',rate:r}).catch(()=>{})}
+}
+
+/* piste */
+const svg=$('piste');let pos=0;
+function drawPiste(){
+ const w=svg.clientWidth||600,h=96,m=14,L=w-2*m,x=p=>m+(p+7)/14*L;
+ const marks=[[-7,'端'],[-5,'2m'],[-2,'構え'],[0,'中央'],[2,'構え'],[5,'2m'],[7,'端']];
+ svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
+ svg.innerHTML=`<rect x="${m}" y="34" width="${L}" height="26" rx="3" fill="#8d939e"/>
+ <rect x="${x(-7)}" y="34" width="${x(-5)-x(-7)}" height="26" fill="#5d636d"/><rect x="${x(5)}" y="34" width="${x(7)-x(5)}" height="26" fill="#5d636d"/>
+ ${marks.map(([p,t])=>`<line x1="${x(p)}" x2="${x(p)}" y1="34" y2="60" stroke="#fff" stroke-width="${p===0?2:1.2}"/><text x="${x(p)}" y="80" fill="#c9ced8" font-size="13" text-anchor="middle">${t}</text>`).join('')}
+ <g transform="translate(${x(pos)},34)"><path d="M-9 0 L9 0 L0 -16 Z" fill="${'#fff'}"/><circle cx="0" cy="-22" r="7" fill="#fff"/><line x1="4" y1="-12" x2="30" y2="-20" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></g>`;
+}
+const ro=new ResizeObserver(drawPiste);ro.observe(svg);
+
+/* artwork: side-view fencer driven by keyframes */
+const G={F:.35,B:-.35,h:.70,arm:.25,ba:1,fy:0,by:0,lean:0};
+function B(){const s={...G},fr=[{d:0,...s}];const k=(d,c)=>{Object.assign(s,c);fr.push({d,...s})};return{s,fr,k}}
+const P={
+ adv:L=>({s,k})=>{const f=s.F+L,b=s.B+L;k(.14,{F:s.F+L/2,fy:.07});k(.14,{F:f,fy:0});k(.12,{B:s.B+L/2,by:.05});k(.12,{B:b,by:0})},
+ ret:L=>({s,k})=>{const f=s.F-L,b=s.B-L;k(.14,{B:s.B-L/2,by:.05});k(.14,{B:b,by:0});k(.12,{F:s.F-L/2,fy:.07});k(.12,{F:f,fy:0})},
+ lunge:()=>({s,k})=>{const f=s.F+.8;k(.14,{arm:1});k(.13,{F:s.F+.4,fy:.13,h:.62,ba:.5});k(.12,{F:f,fy:0,h:.52,ba:0});k(.35,{})},
+ recover:()=>({s,k})=>{const b=s.B;k(.18,{F:b+.95,fy:.05,h:.6,ba:.6});k(.16,{F:b+.7,fy:0,h:.70,arm:.25,ba:1})},
+ recFwd:()=>({s,k})=>{const f=s.F;k(.18,{B:f-.95,by:.06,h:.6,ba:.6});k(.16,{B:f-.7,by:0,h:.70,arm:.25,ba:1})},
+ appel:()=>({k})=>{k(.12,{fy:.09});k(.07,{fy:0});k(.15,{})},
+ jump:L=>({s,k})=>{const f=s.F+L,b=s.B+L;k(.1,{h:.64});k(.15,{F:s.F+L/2,B:s.B+L/2,fy:.12,by:.12,h:.77});k(.13,{F:f,B:b,fy:0,by:0,h:.64});k(.1,{h:.70})},
+ impulse:()=>({k})=>{k(.09,{fy:.06});k(.05,{fy:0})},
+ fleche:()=>({s,k})=>{const x=s.F;k(.14,{arm:1,lean:.12});k(.16,{lean:.3,h:.67,ba:0});k(.16,{B:x+.55,by:.16,h:.78});k(.14,{B:x+.6,by:0});k(.16,{F:x+1.4,fy:.15});k(.14,{F:x+1.6,fy:0});k(.16,{B:x+2.3,by:.12});k(.12,{B:x+2.4,by:0});k(.3,{F:x+2.6,B:x+1.9,arm:.25,ba:1,lean:0,h:.70})},
+ hold:d=>({k})=>k(d,{})
+};
+const SEQ={
+ marche:[P.adv(.6)],retraite:[P.ret(.6)],pmarche:[P.adv(.3)],gmarche:[P.adv(.9)],pretraite:[P.ret(.3)],gretraite:[P.ret(.9)],
+ fente:[P.lunge(),P.recover()],dmarche:[P.adv(.6),P.adv(.6)],dretraite:[P.ret(.6),P.ret(.6)],
+ mfente:[P.adv(.6),P.lunge(),P.recover()],appel:[P.appel()],
+ bav:[P.jump(.7)],bar:[P.jump(-.7)],balestra:[P.impulse(),P.jump(.7)],
+ dmfente:[P.adv(.6),P.adv(.6),P.lunge(),P.recover()],rav:[P.lunge(),P.recFwd()],
+ bfente:[P.impulse(),P.jump(.7),P.lunge(),P.recover()],barfente:[P.jump(-.7),P.lunge(),P.recover()],
+ rmfente:[P.ret(.6),P.adv(.6),P.lunge(),P.recover()],fleche:[P.fleche()],halte:[P.hold(.8)]
+};
+const ANIM={};
+for(const id in SEQ){const b=B();SEQ[id].forEach(f=>f(b));let t=0;b.fr.forEach(f=>{t+=f.d;f.t=t});const z=b.fr.at(-1);ANIM[id]={fr:b.fr,dur:t,net:(z.F+z.B)/2}}
+[...MOVES,HALTE].forEach(m=>{if(ANIM[m.id])m.dx=ANIM[m.id].net});
+const art=$('art');let anim=null,worldX=0,camX=0,raf=0,cur={...G};
+const lerp=(a,b,t)=>a+(b-a)*t,ease=t=>t<.5?2*t*t:1-((-2*t+2)**2)/2;
+function poseAt(a,t){const f=a.fr;if(t>=a.dur)return{...f.at(-1)};let i=1;while(f[i].t<t)i++;const p=f[i-1],q=f[i],u=ease((t-p.t)/((q.t-p.t)||1)),o={};for(const key in G)o[key]=lerp(p[key],q[key],u);return o}
+function play(id,startX){cancelAnimationFrame(raf);const a=ANIM[id];if(!a)return;if(typeof startX==='number')worldX=startX;anim={a,t0:performance.now(),x:worldX,id};const r=parseFloat($('rate').value)||1;anim.sp=r;raf=requestAnimationFrame(frame)}
+function frame(now){if(!anim)return;const t=(now-anim.t0)/1000*anim.sp;cur=poseAt(anim.a,t);cur.F+=anim.x;cur.B+=anim.x;drawArt();if(t<anim.a.dur)raf=requestAnimationFrame(frame);else{worldX=anim.x+anim.a.net;anim=null}}
+function leg(hx,hy,px,py,L){const dx=px-hx,dy=py-hy;let d=Math.hypot(dx,dy);d=Math.min(d,2*L-.001);const th=Math.atan2(dy,dx),a=Math.acos(d/2/L);return[hx+Math.cos(th+a)*L,hy+Math.sin(th+a)*L]}
+function drawArt(){
+ const W=art.clientWidth||600,H=art.clientHeight||240,k=H/2.05,gy=H-34,c=cur,hipX=(c.F+c.B)/2+c.lean*.25;
+ camX+= (hipX-camX)*.18;if(Math.abs(hipX-camX)>3)camX=hipX;
+ const X=x=>W/2+(x-camX)*k,Y=y=>gy-y*k;
+ const hip=[hipX,c.h],sh=[hipX+.06+c.lean*.35,c.h+.55],hd=[sh[0]+.05+c.lean*.1,sh[1]+.19];
+ const fk=leg(hip[0],hip[1],c.F,c.fy+.05,.44),bk=leg(hip[0],hip[1],c.B,c.by+.05,.44);
+ const el=[lerp(sh[0]+.2,sh[0]+.3,c.arm),lerp(sh[1]-.2,sh[1]-.01,c.arm)],hn=[lerp(sh[0]+.38,sh[0]+.6,c.arm),lerp(sh[1]-.06,sh[1]-.02,c.arm)];
+ const ang=lerp(.32,-.05,c.arm),tip=[hn[0]+Math.cos(ang)*.95,hn[1]+Math.sin(ang)*.95];
+ const be=[lerp(sh[0]-.3,sh[0]-.2,c.ba),lerp(sh[1]-.18,sh[1]+.1,c.ba)],bh=[lerp(sh[0]-.58,sh[0]-.16,c.ba),lerp(sh[1]-.3,sh[1]+.32,c.ba)];
+ const pl=(...pts)=>pts.map(p=>X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ');
+ const lw=Math.max(5,k*.075),ticks=[];for(let m=Math.floor(camX-W/2/k)-1;m<=camX+W/2/k+1;m++)if(m>=-7&&m<=7)ticks.push(m);
+ art.setAttribute('viewBox',`0 0 ${W} ${H}`);
+ art.innerHTML=`<rect x="0" y="${gy}" width="${W}" height="${H-gy}" fill="#8d939e"/>
+ <rect x="0" y="${gy}" width="${W}" height="3" fill="#b9bec7"/>
+ ${ticks.map(m=>`<line x1="${X(m)}" x2="${X(m)}" y1="${gy}" y2="${gy+12}" stroke="#fff" stroke-width="${m%2?1:2}"/>${m%2?'':`<text x="${X(m)}" y="${gy+28}" fill="#2b2f36" font-size="13" text-anchor="middle">${m===0?'中央':Math.abs(m)+'m'}</text>`}`).join('')}
+ <ellipse cx="${X(hipX)}" cy="${gy+2}" rx="${(Math.abs(c.F-c.B)/2+.25)*k}" ry="5" fill="#000" opacity=".25"/>
+ <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <polyline points="${pl(sh,be,bh)}" stroke="#c9ced8" stroke-width="${lw*.8}"/>
+  <polyline points="${pl(hip,bk,[c.B,c.by+.05],[c.B-.06,c.by])}" stroke="#c9ced8" stroke-width="${lw}"/>
+  <polyline points="${pl(hip,sh)}" stroke="#fff" stroke-width="${lw*2.1}"/>
+  <polyline points="${pl(hip,fk,[c.F,c.fy+.05],[c.F+.16,c.fy])}" stroke="#fff" stroke-width="${lw}"/>
+  <polyline points="${pl(hn,tip)}" stroke="#e6e8ec" stroke-width="2"/>
+  <polyline points="${pl(sh,el,hn)}" stroke="#fff" stroke-width="${lw*.8}"/>
+ </g>
+ <circle cx="${X(hd[0])}" cy="${Y(hd[1])}" r="${k*.11}" fill="#fff"/>
+ <ellipse cx="${X(hd[0]+.05)}" cy="${Y(hd[1]-.01)}" rx="${k*.06}" ry="${k*.09}" fill="#3a3f48"/>
+ <circle cx="${X(tip[0])}" cy="${Y(tip[1])}" r="3" fill="var(--red)"/>`;
+}
+const roA=new ResizeObserver(drawArt);roA.observe(art);
+
+/* drill */
+let run=false,paused=false,phase='idle',setI=0,left=0,count=0,tick=null,nextT=null,last=null,workDone=0,dueAt=0;
+function pool(){
+ let p=MOVES.filter(m=>m.lv<=st.lv&&!st.off[m.id]&&!m.after);
+ const rav=MOVES.find(m=>m.id==='rav');
+ if(last?.id==='fente'&&rav.lv<=st.lv&&!st.off.rav)return[rav];
+ if($('halte').checked)p.push(HALTE);
+ if(pos>3.5)p=p.filter(m=>m.dx<=0).length?p.filter(m=>m.dx<=0):p;
+ if(pos<-3.5)p=p.filter(m=>m.dx>=0).length?p.filter(m=>m.dx>=0):p;
+ if(last&&p.length>2)p=p.filter(m=>m.id!==last.id);
+ if(last?.id==='halte')p=p.filter(m=>m.id!=='halte');
+ return p;
+}
+function show(m){$('cmd').textContent=m.fr;$('kana').textContent=m.k;$('ja').textContent=m.ja}
+function flash(){const L=[$('lampR'),$('lampG')];const l=L[count%2];l.classList.add('on');setTimeout(()=>l.classList.remove('on'),250)}
+function fmt(s){s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+function status(){$('phase').textContent={idle:'準備',intro:'構え',work:'動く',rest:'休み',done:'終了'}[phase];$('clock').textContent=fmt(left);$('setNo').textContent=`${Math.min(setI+1,num('sets',1,20))}/${num('sets',1,20)}`;$('count').textContent=count}
+function resetView(){phase='idle';setI=0;left=num('work',10,300);count=0;pos=0;status();drawPiste();if(typeof drawArt==='function'){worldX=0;cur={...G};drawArt()}}
+function issue(){
+ if(!run||paused||phase!=='work')return;
+ const p=pool();if(!p.length){$('ja').textContent='技が1つも選ばれていない。';return}
+ const m=p[Math.floor(Math.random()*p.length)];last=m;count++;const prevPos=pos;pos=Math.max(-6.5,Math.min(6.5,pos+m.dx));
+ show(m);say(m.fr);flash();drawPiste();status();play(m.id,prevPos);
+ if(recOn)events.push({t:(performance.now()-t0)/1000,id:m.id,fr:m.fr,dx:m.dx});
+ const a=num('minI',.8,8),b=Math.max(a,num('maxI',1,10)),dur=(ANIM[m.id]?.dur||0)/(parseFloat($('rate').value)||1);
+ const wait=Math.max(a+Math.random()*(b-a),dur+.4)*1000;dueAt=Date.now()+wait;nextT=setTimeout(issue,wait);
+}
+function startWork(){phase='intro';status();show({fr:'En garde',k:'アン・ギャルド',ja:'構えて。'});say('En garde. Prêts? Allez!');
+ nextT=setTimeout(()=>{show({fr:'Allez !',k:'アレ',ja:'はじめ。'});phase='work';left=num('work',10,300);pos=0;worldX=0;cur={...G};drawArt();drawPiste();status();nextT=setTimeout(issue,900)},2600)}
+function startRest(){clearTimeout(nextT);phase='rest';left=num('rest',5,180);show({fr:'Repos',k:'ルポ',ja:'休憩。次のセットまで深呼吸。'});say('Repos');status()}
+function second(){
+ if(!run||paused)return;
+ if(phase==='work'||phase==='rest'){left-=1;if(phase==='work')workDone++}
+ if(phase==='work'&&left<=0){setI++;if(setI>=num('sets',1,20)){finish(true);return}startRest()}
+ else if(phase==='rest'&&left<=0){startWork()}
+ status();
+}
+function start(){if($('camOn').checked&&stream)beginRec();wake();run=true;paused=false;setI=0;count=0;workDone=0;last=null;$('go').textContent='ストップ';$('go').classList.add('stop');$('pause').textContent='一時停止';tick=setInterval(second,1000);startWork()}
+function finish(done){
+ run=false;clearInterval(tick);clearTimeout(nextT);try{speechSynthesis.cancel()}catch(e){}
+ if(done){phase='done';show({fr:'Bravo !',k:'ブラヴォー',ja:'おつかれさま。全セット終了。'});say('Bravo!')}else{phase='idle';show({fr:'En garde',k:'アン・ギャルド',ja:'止めた。'})}
+ $('go').textContent='スタート';$('go').classList.remove('stop');status();
+ if(workDone>=20)saveLog({date:today(),lv:st.lv,sec:workDone,n:count,done:!!done,at:Date.now()});
+ if(recOn)endRec();
+ try{wl?.release()}catch(e){}
+}
+$('go').addEventListener('click',()=>{if(run)finish(false);else{if(frVoice){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}start()}});
+$('pause').addEventListener('click',()=>{if(!run)return;paused=!paused;$('pause').textContent=paused?'再開':'一時停止';if(paused){clearTimeout(nextT);try{speechSynthesis.cancel()}catch(e){}$('phase').textContent='停止中'}else{status();if(phase==='work')nextT=setTimeout(issue,800);if(phase==='intro')startWork()}});
+resetView();
+
+/* log (this browser only) */
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+let rows=[];try{rows=JSON.parse(localStorage.getItem('fw-log')||'[]')}catch(e){}
+function drawLog(){
+ const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));const mon=d.getTime();
+ const wk=rows.filter(r=>r.at>=mon);$('wkN').textContent=wk.length;$('wkM').textContent=Math.round(wk.reduce((s,r)=>s+r.sec,0)/60);
+ const ul=$('log');ul.textContent='';
+ rows.slice(0,12).forEach(r=>{const li=document.createElement('li');const a=document.createElement('span'),b=document.createElement('span');a.textContent=`${r.date}　Lv${r.lv}`;b.textContent=`${Math.round(r.sec/60*10)/10}分・号令${r.n}回${r.done?'':'（途中で終了）'}${Number.isFinite(r.react)?`・反応${r.react.toFixed(2)}秒・方向${r.dirPct}%`:''}`;li.append(a,b);ul.append(li)});
+ if(!rows.length){const li=document.createElement('li');li.textContent='まだ記録なし。20秒以上動くと自動で残る。';ul.append(li)}
+}
+function saveLog(r){rows.unshift(r);rows=rows.slice(0,200);try{localStorage.setItem('fw-log',JSON.stringify(rows))}catch(e){}drawLog()}
+$('logNote').textContent='記録：この端末のブラウザにだけ残る。';
+drawLog();
+
+/* screen stays on during the drill */
+let wl=null;async function wake(){try{wl=await navigator.wakeLock?.request('screen')}catch(e){}}
+
+/* camera + pose */
+const cvid=$('cv'),cov=$('cov');let stream=null,camLive=false,recOn=false,t0=0,series=[],events=[],mrec=null,chunks=[];
+const cmsg=t=>{$('cmsg').textContent=t};
+$('camOn').addEventListener('change',async e=>{
+ if(!e.target.checked){stopCam();return}
+ cmsg('骨格推定モデルを読み込み中…（初回のみ、約15MB）');
+ try{await getLandmarker();stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:$('facing').value,width:{ideal:1280},height:{ideal:720}},audio:false})}
+ catch(err){cmsg('カメラかモデルを使えない：'+(err.message||err.name));e.target.checked=false;stream=null;return}
+ cvid.srcObject=stream;await cvid.play();$('view').hidden=false;camLive=true;cmsg('全身が入ったら「スタート」。撮影は練習の開始から終了まで自動。');requestAnimationFrame(camLoop);
+});
+function stopCam(){camLive=false;stream?.getTracks().forEach(t=>t.stop());stream=null;cvid.srcObject=null;$('view').hidden=true}
+function camLoop(now){
+ if(!camLive)return;
+ if(cvid.readyState>=2){const lm=detect(cvid,now);drawPose(cov,cvid,lm,{hand:$('hand').value});const ok=fullBody(lm);$('cstat').textContent=recOn?'● 撮影中':ok?'全身OK':'全身が映っていない';$('cstat').style.color=recOn?'#ff8a96':ok?'#3ddc7a':'#ffb3bb';if(recOn)series.push({t:(now-t0)/1000,lm})}
+ requestAnimationFrame(camLoop);
+}
+function beginRec(){
+ series=[];events=[];chunks=[];t0=performance.now();recOn=true;
+ const type=pickRecorderType();try{mrec=new MediaRecorder(stream,type?{mimeType:type}:undefined);mrec.ondataavailable=e=>e.data.size&&chunks.push(e.data);mrec.start(1000)}catch(e){mrec=null}
+}
+function endRec(){
+ recOn=false;const s=series,ev=events;
+ const done=url=>{showDrill(s,ev,url)};
+ if(mrec&&mrec.state!=='inactive'){mrec.onstop=()=>done(chunks.length?URL.createObjectURL(new Blob(chunks,{type:chunks[0].type})):null);mrec.stop()}else done(null);
+}
+
+/* drill results */
+const pv=$('pv'),pov=$('pov');let dres=null,dser=null;
+const f2=v=>Number.isFinite(v)?v.toFixed(2):'—',f0=v=>Number.isFinite(v)?Math.round(v):'—';
+function showDrill(s,ev,url){
+ const W=cvid.videoWidth||1280,H=cvid.videoHeight||720;
+ const r=dres=analyzeDrill(s,ev,{hand:$('hand').value,W,H});dser=s;
+ $('dres').hidden=false;
+ if(url){pv.src=url;pv.parentElement.hidden=false}else pv.parentElement.hidden=true;
+ const warns=[];
+ if(!r.ok){$('dwarn').innerHTML='<p class="warn">人の骨格をほとんど検出できなかった。全身が入る距離・明るさ・真横からで撮り直す。</p>';$('dcards').innerHTML='';$('dtab').innerHTML='';$('dres').scrollIntoView({behavior:'smooth'});return}
+ if(r.quality<0.7)warns.push(`骨格を検出できたのは全体の${Math.round(r.quality*100)}%。数値の信頼性は低い。`);
+ const c=r.cmds,seen=c.filter(x=>x.seen),rt=seen.map(x=>x.react).filter(Number.isFinite).sort((a,b)=>a-b);
+ const dirN=c.filter(x=>x.dirOk!==null),dirOk=dirN.filter(x=>x.dirOk),hal=c.filter(x=>x.still!==null),halOk=hal.filter(x=>x.still);
+ const lg=c.map(x=>x.lunge).filter(Boolean),arm=lg.filter(l=>l.armFirst!==null),armOk=arm.filter(l=>l.armFirst);
+ const med=rt.length?rt[rt.length>>1]:NaN;
+ if(c.length&&seen.length<c.length*0.7)warns.push(`号令${c.length}回のうち、映像で確認できたのは${seen.length}回。`);
+ $('dwarn').innerHTML=warns.map(w=>`<p class="warn">${w}</p>`).join('');
+ $('dcards').innerHTML=[[f2(med)+'秒','反応時間（中央値）'],[dirN.length?Math.round(dirOk.length/dirN.length*100)+'%':'—',`方向が正しい（${dirOk.length}/${dirN.length}）`],[hal.length?`${halOk.length}/${hal.length}`:'—','Halteで止まれた'],[arm.length?`${armOk.length}/${arm.length}`:'—','ファントで腕が先'],[lg.length?`${lg.filter(l=>l.okBk).length}/${lg.length}`:'—','ファントで後ろ脚が伸びた']].map(([v,l])=>`<div class="card"><b>${v}</b><span>${l}</span></div>`).join('');
+ $('dtab').innerHTML=c.length?`<thead><tr><th>時刻</th><th>号令</th><th>反応</th><th>方向</th><th>ファント</th><th></th></tr></thead><tbody>${c.map(x=>`<tr><td>${x.t.toFixed(1)}秒</td><td>${x.fr}</td><td>${!x.seen?'映っていない':Number.isFinite(x.react)?f2(x.react)+'秒':x.id==='halte'?'—':'動きなし'}</td><td>${x.still!==null?(x.still?'<span class="okc">静止OK</span>':'<span class="ng">動いた</span>'):x.dirOk===null?'—':x.dirOk?'<span class="okc">OK</span>':Math.abs(x.moved)<=0.08?'<span class="ng">動いていない</span>':'<span class="ng">逆方向</span>'}</td><td>${x.lunge?`腕${x.lunge.armFirst===null?'—':x.lunge.armFirst?'先':'<span class="ng">後</span>'}・後ろ膝${f0(x.lunge.bk)}°・すね${f0(x.lunge.shin)}°`:''}</td><td>${url?`<button type="button" data-t="${x.t}">見る</button>`:''}</td></tr>`).join('')}</tbody>`:'<tbody><tr><td>号令なし</td></tr></tbody>';
+ if(rows[0]&&Date.now()-rows[0].at<60000){rows[0].react=med;rows[0].dirPct=dirN.length?Math.round(dirOk.length/dirN.length*100):null;try{localStorage.setItem('fw-log',JSON.stringify(rows))}catch(e){}drawLog()}
+ $('dres').scrollIntoView({behavior:'smooth'});
+}
+$('dtab').addEventListener('click',e=>{const t=parseFloat(e.target.dataset?.t);if(Number.isFinite(t)){pv.currentTime=Math.max(0,t-0.3);pv.play().catch(()=>{})}});
+function pvLoop(){
+ if(dser&&!$('dres').hidden&&pv.src){let lo=0,hi=dser.length-1;const t=pv.currentTime;while(lo<hi){const m=(lo+hi)>>1;if(dser[m].t<t)lo=m+1;else hi=m}const f=dres?.frames?.[lo];drawPose(pov,pv,dser[lo]?.lm,{hand:$('hand').value,front:f?.ok?f.front:undefined})}
+ requestAnimationFrame(pvLoop);
+}
+requestAnimationFrame(pvLoop);
+}
+</script>
+</body>
+</html>

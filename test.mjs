@@ -1,6 +1,6 @@
 // Synthetic check of analysis.js: a side-view stick fencer facing right.
 // Run: node test.mjs
-import { analyze, angle } from './analysis.js';
+import { analyze, analyzeDrill, angle } from './analysis.js';
 import assert from 'node:assert/strict';
 
 const Lseg = 0.12; // thigh = shin length in normalized units
@@ -41,4 +41,17 @@ assert.equal(r.lunges[1].armFirst, false, 'second lunge foot first');
 assert.ok(r.garde.n > 30);
 console.log('lunges', r.lunges.map(l => ({ t: +l.t.toFixed(2), bk: Math.round(l.bk), shin: Math.round(l.shin), armFirst: l.armFirst })));
 console.log('garde', { fk: Math.round(r.garde.fk), bk: Math.round(r.garde.bk), w: +r.garde.w.toFixed(2) }, 'bob', r.bob.toFixed(2));
+
+// drill: marche at 1.0s (moves from 1.3s), rompez at 2.5s (moves from 2.8s), halte at 4.0s
+const K2 = [[0, .55, .45], [1.3, .55, .45], [1.5, .65, .45], [1.7, .65, .55], [2.8, .65, .55], [3.0, .65, .45], [3.2, .55, .45], [5.5, .55, .45]];
+const s2 = [];
+for (let t = 0; t <= 5.5; t += 1 / 30) {
+  let i = 1; while (K2[i][0] < t) i++;
+  const a = K2[i - 1], b = K2[i], u = (t - a[0]) / (b[0] - a[0] || 1), l = (x, y) => x + (y - x) * u;
+  s2.push({ t, lm: pose({ F: l(a[1], b[1]), B: l(a[2], b[2]), h: .2, arm: 0 }) });
+}
+const d = analyzeDrill(s2, [{ t: 1, id: 'marche', dx: .6 }, { t: 2.5, id: 'retraite', dx: -.6 }, { t: 4, id: 'halte', dx: 0 }], { hand: 'R' });
+console.log('drill', d.cmds.map(c => ({ id: c.id, react: +c.react.toFixed(2), dirOk: c.dirOk, still: c.still })));
+assert.equal(d.cmds[0].dirOk, true); assert.equal(d.cmds[1].dirOk, true); assert.equal(d.cmds[2].still, true);
+assert.ok(d.cmds[0].react > 0.2 && d.cmds[0].react < 0.5, 'reaction near 0.3s');
 console.log('ok');

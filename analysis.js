@@ -60,6 +60,7 @@ export function analyze(series, { hand = 'R', W = 1, H = 1, th = DEFAULT_TH } = 
       bk: angle(P[Bk.hip], P[Bk.knee], P[Bk.ank]),
       el: armVis ? angle(P[A.sh], P[A.el], P[A.wr]) : NaN,
       hipY: hip.y / L,
+      hx: hip.x * dir / L,
       fa: P[F.ank].x * dir / L,
       shin: Math.atan2((P[F.knee].x - P[F.ank].x) * dir, P[F.ank].y - P[F.knee].y) * 180 / Math.PI,
       kot: toeVis ? (P[F.knee].x - P[F.toe].x) * dir / L : NaN,
@@ -127,4 +128,31 @@ export function analyze(series, { hand = 'R', W = 1, H = 1, th = DEFAULT_TH } = 
     bob, okBob: Number.isFinite(bob) ? bob <= th.bobMax : null,
     duration: series.length ? series.at(-1).t - series[0].t : 0
   };
+}
+
+// Drill analysis: commands called at known times, checked against the pose series.
+// events: [{t, id, fr, dx}] where dx is the expected net hip travel (m, + forward) of that command.
+// Movement thresholds are in leg lengths. Reaction time includes the speech delay of the device.
+export function analyzeDrill(series, events, opts = {}) {
+  const r = analyze(series, opts);
+  if (!r.ok) return { ...r, cmds: [] };
+  const fr = r.frames, hx = fr.map(f => f.ok ? f.hx : NaN), hxs = hx.map((_, i) => mean(hx.slice(Math.max(0, i - 2), i + 3)));
+  const at = (t0, t1) => fr.map((f, i) => i).filter(i => fr[i].t >= t0 && fr[i].t < t1 && Number.isFinite(hxs[i]));
+  const cmds = events.map((e, k) => {
+    const tEnd = Math.min(events[k + 1]?.t ?? Infinity, e.t + 3);
+    const pre = at(e.t - 0.25, e.t + 0.05), win = at(e.t, tEnd);
+    const base = median(pre.map(i => hxs[i])), wBase = median(pre.map(i => r.ws[i]));
+    const out = { t: e.t, id: e.id, fr: e.fr, dx: e.dx, react: NaN, dirOk: null, still: null, lunge: null, seen: win.length >= 5 && Number.isFinite(base) };
+    if (!out.seen) return out;
+    // reaction: first clear change of hip position or stance width
+    for (const i of win) { if (Math.abs(hxs[i] - base) > 0.08 || (Number.isFinite(wBase) && r.ws[i] - wBase > 0.2)) { out.react = fr[i].t - e.t; break; } }
+    const tail = win.slice(-Math.max(3, Math.round(win.length / 5)));
+    const moved = median(tail.map(i => hxs[i])) - base;
+    out.moved = moved;
+    if (e.id === 'halte') { out.still = Math.max(...win.map(i => Math.abs(hxs[i] - base))) < 0.1; out.react = NaN; }
+    else if (Math.abs(e.dx) >= 0.25) out.dirOk = Math.sign(moved) === Math.sign(e.dx) && Math.abs(moved) > 0.08;
+    out.lunge = r.lunges.find(l => l.t >= e.t && l.t < tEnd) || null;
+    return out;
+  });
+  return { ...r, cmds };
 }
