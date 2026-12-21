@@ -137,6 +137,7 @@ footer{font-size:13px;color:var(--sub)}
       <label for="sets">セット数</label><input id="sets" type="number" min="1" max="20" value="5">
       <label for="minI">号令の間隔・最短（秒）</label><input id="minI" type="number" min="0.8" max="8" step="0.1" value="1.5">
       <label for="maxI">号令の間隔・最長（秒）</label><input id="maxI" type="number" min="1" max="10" step="0.1" value="3">
+      <label for="voice">声</label><span style="display:flex;gap:6px"><select id="voice" style="width:auto;max-width:190px"></select><button type="button" id="vtest" style="min-height:44px;padding:0 12px;background:var(--soft);color:var(--ink);border-color:var(--line)">試す</button></span>
       <label for="rate">読み上げ速度</label><select id="rate"><option value="0.85">ゆっくり</option><option value="1" selected>ふつう</option><option value="1.2">速い</option></select>
       <label for="halte">「Halte」（止まれ）を混ぜる</label><input id="halte" class="chk" type="checkbox" checked>
       <label for="showJa">日本語の説明を表示</label><input id="showJa" class="chk" type="checkbox" checked>
@@ -202,7 +203,16 @@ const num=(id,a,b)=>Math.min(b,Math.max(a,parseFloat($(id).value)||a));
 
 /* voice */
 let frVoice=null,tts=null;
-function pickVoice(){const v=speechSynthesis?.getVoices?.()||[];frVoice=v.find(x=>/^fr[-_]FR/i.test(x.lang))||v.find(x=>/^fr/i.test(x.lang))||null;noteVoice()}
+function pickVoice(){
+ const all=speechSynthesis?.getVoices?.()||[],fr=all.filter(x=>/^fr/i.test(x.lang)).sort((a,b)=>(/^fr[-_]FR/i.test(b.lang)-/^fr[-_]FR/i.test(a.lang))||a.name.localeCompare(b.name));
+ let want=null;try{want=localStorage.getItem('fw-voice')}catch(e){}
+ frVoice=fr.find(x=>x.voiceURI===want)||fr.find(x=>/^fr[-_]FR/i.test(x.lang))||fr[0]||null;
+ const sel=$('voice');sel.textContent='';
+ fr.forEach(x=>{const o=document.createElement('option');o.value=x.voiceURI;o.textContent=`${x.name}（${x.lang}）`;o.selected=x===frVoice;sel.append(o)});
+ if(!fr.length){const o=document.createElement('option');o.textContent='フランス語の声なし';sel.append(o)}
+ noteVoice()}
+$('voice').addEventListener('change',e=>{const v=(speechSynthesis.getVoices()||[]).find(x=>x.voiceURI===e.target.value);if(v){frVoice=v;try{localStorage.setItem('fw-voice',v.voiceURI)}catch(err){}noteVoice()}});
+$('vtest').addEventListener('click',()=>say('En garde. Prêts? Allez! Marche. Rompez. Fente.'));
 function noteVoice(){$('voiceNote').textContent=frVoice?`音声：${frVoice.name}（フランス語）`:tts?'音声：Claudeの音声（フランス語）':'音声：この端末にフランス語の音声が見つからない。文字表示のみ。'}
 if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}else noteVoice();
 function say(text){
