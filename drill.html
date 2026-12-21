@@ -206,7 +206,11 @@ let frVoice=null,tts=null;
 function pickVoice(){
  const all=speechSynthesis?.getVoices?.()||[],fr=all.filter(x=>/^fr/i.test(x.lang)).sort((a,b)=>(/^fr[-_]FR/i.test(b.lang)-/^fr[-_]FR/i.test(a.lang))||a.name.localeCompare(b.name));
  let want=null;try{want=localStorage.getItem('fw-voice')}catch(e){}
- frVoice=fr.find(x=>x.voiceURI===want)||fr.find(x=>/^fr[-_]FR/i.test(x.lang))||fr[0]||null;
+ // Apple's character voices (Eddy, Flo, Grandma...) sort first by name; prefer the natural voices
+ const odd=/^(Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley|Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox)\b/i;
+ const rank=x=>(/^Thomas/i.test(x.name)?0:/^(Amélie|Audrey|Aurélie|Marie|Google français|Microsoft (Henri|Denise|Paul|Hortense|Julie))/i.test(x.name)?1:odd.test(x.name)?9:5)-(/(enhanced|premium|拡張|高品質|natural)/i.test(x.name)?0.5:0)+(/^fr[-_]FR/i.test(x.lang)?0:2);
+ fr.sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name));
+ frVoice=fr.find(x=>x.voiceURI===want)||fr[0]||null;
  const sel=$('voice');sel.textContent='';
  fr.forEach(x=>{const o=document.createElement('option');o.value=x.voiceURI;o.textContent=`${x.name}（${x.lang}）`;o.selected=x===frVoice;sel.append(o)});
  if(!fr.length){const o=document.createElement('option');o.textContent='フランス語の声なし';sel.append(o)}
