@@ -158,7 +158,7 @@ footer{font-size:13px;color:var(--sub)}
 
 <script type="module">
 import { analyzeDrill } from './analysis.js';
-import { getLandmarker, detect, drawPose, fullBody, pickRecorderType } from './pose.js';
+import { getLandmarker, detect, drawPose, fullBody, pickRecorderType, VIDEO_SIZE, REC_OPTS } from './pose.js';
 {
 const MOVES=[
  {id:'marche',fr:'Marche',k:'マルシェ',ja:'前進。前足から出し、後ろ足を引きつける。',lv:1,dx:.6,t:0},
@@ -380,7 +380,7 @@ const cvid=$('cv'),cov=$('cov');let stream=null,camLive=false,recOn=false,t0=0,s
 const cmsg=t=>{$('cmsg').textContent=t};
 async function openStream(deviceId){
  stream?.getTracks().forEach(t=>t.stop());
- const video=deviceId?{deviceId:{exact:deviceId},width:{ideal:1280},height:{ideal:720}}:{facingMode:$('facing').value,width:{ideal:1280},height:{ideal:720}};
+ const video=deviceId?{deviceId:{exact:deviceId},...VIDEO_SIZE}:{facingMode:$('facing').value,...VIDEO_SIZE};
  const audio=$('recAudio').checked?{echoCancellation:false,noiseSuppression:false,autoGainControl:true}:false;
  try{stream=await navigator.mediaDevices.getUserMedia({video,audio})}
  catch(err){if(!audio)throw err;stream=await navigator.mediaDevices.getUserMedia({video,audio:false});cmsg('マイクを使えないので、音なしで録画する。')}
@@ -425,7 +425,7 @@ function camLoop(now){
 }
 function beginRec(){
  series=[];events=[];chunks=[];t0=performance.now();recOn=true;
- const type=pickRecorderType();try{mrec=new MediaRecorder(stream,type?{mimeType:type}:undefined);mrec.ondataavailable=e=>e.data.size&&chunks.push(e.data);mrec.start(1000)}catch(e){mrec=null}
+ const type=pickRecorderType();try{mrec=new MediaRecorder(stream,type?{mimeType:type,...REC_OPTS}:REC_OPTS);mrec.ondataavailable=e=>e.data.size&&chunks.push(e.data);mrec.start(1000)}catch(e){mrec=null}
 }
 function endRec(){
  recOn=false;const s=series,ev=events;

@@ -47,6 +47,9 @@ export function drawPose(cv, video, lm, { hand = 'R', front } = {}) {
   for (const i of [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 31, 32]) if ((lm[i].visibility ?? 1) >= 0.4) { const [x, y] = P(i); ctx.beginPath(); ctx.arc(x, y, 4 * d, 0, 7); ctx.fill(); }
 }
 export const fullBody = lm => !!lm && [11, 12, 23, 24, 25, 26, 27, 28].every(i => (lm[i].visibility ?? 0) >= 0.5) && lm.every(p => p.x > -0.02 && p.x < 1.02);
+// Recording size: 960x540 at most 30fps and about 1 Mbps video (about 8 MB a minute).
+export const VIDEO_SIZE = { width: { ideal: 960, max: 1280 }, height: { ideal: 540, max: 720 }, frameRate: { ideal: 30, max: 30 } };
+export const REC_OPTS = { videoBitsPerSecond: 1000000, audioBitsPerSecond: 64000 };
 export function pickRecorderType() {
   return ['video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(t => window.MediaRecorder?.isTypeSupported?.(t));
 }

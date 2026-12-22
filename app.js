@@ -1,5 +1,5 @@
 import { analyze, DEFAULT_TH } from './analysis.js';
-import { getLandmarker as loadModel, detect as detectOn, drawPose as drawOn, fullBody, pickRecorderType } from './pose.js';
+import { getLandmarker as loadModel, detect as detectOn, drawPose as drawOn, fullBody, pickRecorderType, VIDEO_SIZE, REC_OPTS } from './pose.js';
 
 const $ = id => document.getElementById(id);
 const vid = $('vid'), ov = $('ov'), ctx = ov.getContext('2d');
@@ -43,7 +43,7 @@ $('cam').addEventListener('click', async () => {
   if (stream) { stopCam(); return; }
   try {
     await getLandmarker();
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: $('facing').value, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: $('facing').value, ...VIDEO_SIZE }, audio: false });
   } catch (e) { msg('カメラを起動できない：' + (e.message || e.name) + '。ブラウザのカメラ許可を確認。'); stream = null; return; }
   clearResults(); vid.srcObject = stream; vid.controls = false; await vid.play();
   $('empty').style.display = 'none'; $('live').style.display = 'block'; $('cam').textContent = 'カメラを止める'; $('recBtn').disabled = false;
@@ -65,7 +65,7 @@ function liveLoop(now) {
 $('recBtn').addEventListener('click', () => {
   if (rec) { rec.stop(); return; }
   const type = pickRecorderType();
-  try { rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined); } catch (e) { msg('この端末では録画できない。「動画を選ぶ」から撮影済みの動画を使う。'); return; }
+  try { rec = new MediaRecorder(stream, type ? { mimeType: type, ...REC_OPTS } : REC_OPTS); } catch (e) { msg('この端末では録画できない。「動画を選ぶ」から撮影済みの動画を使う。'); return; }
   chunks = []; recSeries = []; recStart = performance.now();
   rec.ondataavailable = e => e.data.size && chunks.push(e.data);
   rec.onstop = () => {
