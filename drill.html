@@ -25,6 +25,8 @@ header small{color:#c9ced8;font-size:14px}header a{color:#fff}
 .view{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:16/9;margin-top:10px}
 .view video,.view canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 #cstat{position:absolute;left:10px;top:10px;padding:4px 10px;border-radius:6px;font-size:14px;font-weight:700;background:#000a}
+.cue{display:flex;flex-wrap:wrap;gap:4px 18px;justify-content:center;align-items:center;margin-top:10px;font-size:15px;color:#e6e8ec}
+.cue input[type=number]{width:72px;font:16px "Noto Sans JP",sans-serif;min-height:40px;border-radius:8px;padding:4px 6px}
 #cmsg{color:#c9ced8;font-size:14px;margin:8px 0 0;min-height:1.4em}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;margin:14px 0}
 .card{border:1px solid var(--line);border-radius:12px;padding:14px}
@@ -111,6 +113,14 @@ footer{font-size:13px;color:var(--sub)}
     <select id="camdev" aria-label="使うカメラ" hidden></select>
     <label class="camT" style="font-weight:400;margin-left:8px"><input type="checkbox" id="recAudio" checked> 録画に音を入れる</label>
     <div class="view" id="view" hidden><video id="cv" playsinline muted></video><canvas id="cov"></canvas><div id="cstat"></div></div>
+    <div class="cue">
+      <label class="camT"><input type="checkbox" id="cueHip" checked> 腰が高いと注意</label>
+      <label>前膝がこの角度より伸びたら <input id="hipTh" type="number" min="100" max="175" value="140">°</label>
+      <label class="camT"><input type="checkbox" id="cueSw" checked> 剣先が上を向くと注意（試験的）</label>
+      <label>上向きがこの角度を超えたら <input id="swTh" type="number" min="10" max="80" value="35">°</label>
+      <label>注意のしかた <select id="cueMode"><option value="sound">効果音</option><option value="ja">日本語の声</option><option value="both">両方</option></select></label>
+      <label class="camT"><input type="checkbox" id="praise" checked> 直せたらほめる・セットごとに点数</label>
+    </div>
     <p id="cmsg">スマホを真横・2.5〜4m先に固定し、全身が入るようにする。</p>
   </div>
 </div></section>
@@ -157,7 +167,7 @@ footer{font-size:13px;color:var(--sub)}
 <footer class="band"><div class="wrap">後退の号令はすべて Rompez（ロンペ）。Rompez petit / Rompez grand / Double rompez、Petite marche / Grande marche と組み合わせ技（例：Bond arrière-fente）は、フランス語でそのまま意味が通る説明的な呼び方。クラブによっては別の呼び方をすることがある。</div></footer>
 
 <script type="module">
-import { analyzeDrill } from './analysis.js';
+import { analyzeDrill, liveCheck, DEFAULT_TH } from './analysis.js';
 import { getLandmarker, detect, drawPose, fullBody, pickRecorderType, VIDEO_SIZE, REC_OPTS } from './pose.js';
 {
 const MOVES=[
@@ -337,7 +347,7 @@ function issue(){
 }
 function startWork(){phase='intro';status();show({fr:'En garde',k:'アン・ギャルド',ja:'構えて。'});say('En garde. Prêts? Allez!');
  nextT=setTimeout(()=>{show({fr:'Allez !',k:'アレ',ja:'はじめ。'});phase='work';left=num('work',10,300);pos=0;worldX=0;cur={...G};drawArt();drawPiste();status();nextT=setTimeout(issue,900)},2600)}
-function startRest(){clearTimeout(nextT);phase='rest';left=num('rest',5,180);show({fr:'Repos',k:'ルポ',ja:'休憩。次のセットまで深呼吸。'});say('Repos');status()}
+function startRest(){clearTimeout(nextT);phase='rest';left=num('rest',5,180);show({fr:'Repos',k:'ルポ',ja:'休憩。次のセットまで深呼吸。'});say('Repos');status();reportSet()}
 function second(){
  if(!run||paused)return;
  if(phase==='work'||phase==='rest'){left-=1;if(phase==='work')workDone++}
@@ -348,7 +358,7 @@ function second(){
 function start(){if($('camOn').checked&&stream)beginRec();wake();run=true;paused=false;setI=0;count=0;workDone=0;last=null;$('go').textContent='ストップ';$('go').classList.add('stop');$('pause').textContent='一時停止';tick=setInterval(second,1000);startWork()}
 function finish(done){
  run=false;clearInterval(tick);clearTimeout(nextT);try{speechSynthesis.cancel()}catch(e){}
- if(done){phase='done';show({fr:'Bravo !',k:'ブラヴォー',ja:'おつかれさま。全セット終了。'});say('Bravo!')}else{phase='idle';show({fr:'En garde',k:'アン・ギャルド',ja:'止めた。'})}
+ if(done){phase='done';show({fr:'Bravo !',k:'ブラヴォー',ja:'おつかれさま。全セット終了。'});say('Bravo!');reportSet()}else{phase='idle';show({fr:'En garde',k:'アン・ギャルド',ja:'止めた。'})}
  $('go').textContent='スタート';$('go').classList.remove('stop');status();
  if(workDone>=20)saveLog({date:today(),lv:st.lv,sec:workDone,n:count,done:!!done,at:Date.now()});
  if(recOn)endRec();
@@ -365,7 +375,7 @@ function drawLog(){
  const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));const mon=d.getTime();
  const wk=rows.filter(r=>r.at>=mon);$('wkN').textContent=wk.length;$('wkM').textContent=Math.round(wk.reduce((s,r)=>s+r.sec,0)/60);
  const ul=$('log');ul.textContent='';
- rows.slice(0,12).forEach(r=>{const li=document.createElement('li');const a=document.createElement('span'),b=document.createElement('span');a.textContent=`${r.date}　Lv${r.lv}`;b.textContent=`${Math.round(r.sec/60*10)/10}分・号令${r.n}回${r.done?'':'（途中で終了）'}${Number.isFinite(r.react)?`・反応${r.react.toFixed(2)}秒・方向${r.dirPct}%`:''}`;li.append(a,b);ul.append(li)});
+ rows.slice(0,12).forEach(r=>{const li=document.createElement('li');const a=document.createElement('span'),b=document.createElement('span');a.textContent=`${r.date}　Lv${r.lv}`;b.textContent=`${Math.round(r.sec/60*10)/10}分・号令${r.n}回${r.done?'':'（途中で終了）'}${Number.isFinite(r.react)?`・反応${r.react.toFixed(2)}秒・方向${r.dirPct}%`:''}${Number.isFinite(r.low)?`・腰${r.low}%（${{sound:'効果音',ja:'声',both:'両方'}[r.cueMode]||''}）`:''}`;li.append(a,b);ul.append(li)});
  if(!rows.length){const li=document.createElement('li');li.textContent='まだ記録なし。20秒以上動くと自動で残る。';ul.append(li)}
 }
 function saveLog(r){rows.unshift(r);rows=rows.slice(0,200);try{localStorage.setItem('fw-log',JSON.stringify(rows))}catch(e){}drawLog()}
@@ -420,17 +430,65 @@ function frameGuard(){
 }
 function camLoop(now){
  if(!camLive)return;
- if(cvid.readyState>=2){const lm=detect(cvid,now);drawPose(cov,cvid,lm,{hand:$('hand').value});trackFrame(lm,now);const ok=fullBody(lm),g=frameGuard();$('cstat').textContent=(recOn?'● 撮影中 ':'')+(g==='back'?'前が切れそう→下がる号令で戻す':g==='fwd'?'後ろが切れそう→進む号令で戻す':recOn?'':ok?'全身OK':'全身が映っていない');$('cstat').style.color=recOn?'#ff8a96':ok?'#3ddc7a':'#ffb3bb';if(recOn)series.push({t:(now-t0)/1000,lm})}
+ if(cvid.readyState>=2){const lm=detect(cvid,now);drawPose(cov,cvid,lm,{hand:$('hand').value});trackFrame(lm,now);const ok=fullBody(lm),g=frameGuard();const lc0=liveCheck(lm,{dir:dirH.reduce((a,b)=>a+b,0)>=0?1:-1,hand:$('hand').value,W:cvid.videoWidth,H:cvid.videoHeight});$('cstat').textContent=(lc0?`前膝${Math.round(lc0.fk)}° 剣${Number.isFinite(lc0.sw)?(lc0.sw>0?'+':'')+Math.round(lc0.sw)+'°':'—'} `:'')+(recOn?'● 撮影中 ':'')+(g==='back'?'前が切れそう→下がる号令で戻す':g==='fwd'?'後ろが切れそう→進む号令で戻す':recOn?'':ok?'全身OK':'全身が映っていない');$('cstat').style.color=recOn?'#ff8a96':ok?'#3ddc7a':'#ffb3bb';if(recOn)series.push({t:(now-t0)/1000,lm});liveCue(lm,now)}
  requestAnimationFrame(camLoop);
 }
 function beginRec(){
- series=[];events=[];chunks=[];t0=performance.now();recOn=true;
+ series=[];events=[];chunks=[];cueLog=[];Object.assign(CS,{hipSince:0,swSince:0,lastCue:0,waitFix:null,low:0,all:0,swUp:0,swAll:0});t0=performance.now();recOn=true;
  const type=pickRecorderType();try{mrec=new MediaRecorder(stream,type?{mimeType:type,...REC_OPTS}:REC_OPTS);mrec.ondataavailable=e=>e.data.size&&chunks.push(e.data);mrec.start(1000)}catch(e){mrec=null}
 }
 function endRec(){
  recOn=false;const s=series,ev=events;
  const done=blob=>{lastBlob=blob;devs=ev;showDrill(s,ev,blob?URL.createObjectURL(blob):null)};
  if(mrec&&mrec.state!=='inactive'){mrec.onstop=()=>done(chunks.length?new Blob(chunks,{type:chunks[0].type||mrec.mimeType}):null);mrec.stop()}else done(null);
+}
+
+/* live cues: hips not low enough, blade pointing up */
+const CUEF=['cueHip','hipTh','cueSw','swTh','cueMode','praise'];
+try{const c=JSON.parse(localStorage.getItem('fw-cue')||'{}');CUEF.forEach(f=>{if(c[f]!==undefined){const el=$(f);if(el.type==='checkbox')el.checked=c[f];else el.value=c[f]}})}catch(e){}
+document.querySelector('.cue').addEventListener('change',()=>{const c={};CUEF.forEach(f=>{const el=$(f);c[f]=el.type==='checkbox'?el.checked:el.value});try{localStorage.setItem('fw-cue',JSON.stringify(c))}catch(e){}});
+let actx=null;
+function beep(freqs,len=.09,gap=.03,vol=.25){
+ try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume();
+  let t=actx.currentTime+.01;for(const f of freqs){const o=actx.createOscillator(),g=actx.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+len+.02);t+=len+gap}}catch(e){}
+}
+const SND={hip:[330,247],sw:[1175,1568],good:[784,988,1319]};
+const JA={hip:['おしり、ひくく','ひくく！'],sw:['けんさき、まえ','けんさき！'],good:['いいね！','ナイス！','そのまま！']};
+let jaVoice=null;function pickJa(){const v=speechSynthesis?.getVoices?.()||[];jaVoice=v.find(x=>/^ja/i.test(x.lang))||null}
+if('speechSynthesis' in window){pickJa();speechSynthesis.addEventListener?.('voiceschanged',pickJa)}
+function sayJa(t){if(!jaVoice||speechSynthesis.speaking)return false;const u=new SpeechSynthesisUtterance(t);u.voice=jaVoice;u.lang=jaVoice.lang;u.rate=1.1;speechSynthesis.speak(u);return true}
+const pickOne=a=>a[Math.floor(Math.random()*a.length)];
+function cue(kind){
+ const m=$('cueMode').value;
+ if(m!=='ja')beep(SND[kind]);
+ if(m!=='sound'){if(!sayJa(pickOne(JA[kind]))&&m==='ja')beep(SND[kind])}
+ if(recOn&&kind!=='good')cueLog.push({t:(performance.now()-t0)/1000,kind});
+}
+const CS={hipSince:0,swSince:0,lastCue:0,waitFix:null,fixSince:0,low:0,all:0,swUp:0,swAll:0};let cueLog=[];
+function liveCue(lm,now){
+ if(!recOn||phase!=='work'||paused)return;
+ const lc=liveCheck(lm,{dir:dirH.reduce((a,b)=>a+b,0)>=0?1:-1,hand:$('hand').value,W:cvid.videoWidth,H:cvid.videoHeight});
+ if(!lc||!(lc.w<1.25)){CS.hipSince=CS.swSince=0;return} // not visible, or lunging / jumping
+ const hipTh=+$('hipTh').value||140,swTh=+$('swTh').value||35,high=lc.fk>hipTh,up=lc.sw>swTh;
+ CS.all++;if(!high)CS.low++;if(Number.isFinite(lc.sw)){CS.swAll++;if(up)CS.swUp++}
+ // praise once the problem that was flagged is fixed and held for 0.5 s (within 3 s of the cue)
+ if(CS.waitFix){const bad=CS.waitFix==='hip'?high:up;
+  if(now-CS.lastCue>3000)CS.waitFix=null;
+  else if(!bad){CS.fixSince=CS.fixSince||now;if(now-CS.fixSince>500){if($('praise').checked)cue('good');CS.waitFix=null}}else CS.fixSince=0}
+ CS.hipSince=$('cueHip').checked&&high?(CS.hipSince||now):0;
+ CS.swSince=$('cueSw').checked&&up?(CS.swSince||now):0;
+ if(now-CS.lastCue<2500)return;
+ const k=CS.hipSince&&now-CS.hipSince>700?'hip':CS.swSince&&now-CS.swSince>700?'sw':null;
+ if(k){cue(k);CS.lastCue=now;CS.waitFix=k;CS.fixSince=0;CS.hipSince=CS.swSince=0}
+}
+function reportSet(){
+ if(!camLive||!CS.all)return;
+ const pct=Math.round(CS.low/CS.all*100);let best=0;try{best=+localStorage.getItem('fw-best-low')||0}catch(e){}
+ const isBest=pct>best;if(isBest)try{localStorage.setItem('fw-best-low',pct)}catch(e){}
+ const txt=`こしキープ ${pct}点${isBest&&best?'・ベスト更新！':''}`;
+ $('ja').textContent=txt+(CS.swAll?`（剣先が上：${Math.round(CS.swUp/CS.swAll*100)}%）`:'');
+ if($('praise').checked&&$('cueMode').value!=='sound')setTimeout(()=>sayJa(txt.replace('・',' ')),1200);else if($('praise').checked&&isBest)setTimeout(()=>beep(SND.good),900);
+ Object.assign(CS,{low:0,all:0,swUp:0,swAll:0});
 }
 
 /* drill results */
@@ -447,7 +505,7 @@ $('saveVid').addEventListener('click',async()=>{
 const f2=v=>Number.isFinite(v)?v.toFixed(2):'—',f0=v=>Number.isFinite(v)?Math.round(v):'—';
 function showDrill(s,ev,url){
  const W=cvid.videoWidth||1280,H=cvid.videoHeight||720;
- const r=dres=analyzeDrill(s,ev,{hand:$('hand').value,W,H});dser=s;
+ const r=dres=analyzeDrill(s,ev,{hand:$('hand').value,W,H,th:{...DEFAULT_TH,hipFkMax:+$('hipTh').value||140,swordUpMax:+$('swTh').value||35}});dser=s;const nCue={hip:cueLog.filter(c=>c.kind==='hip').length,sw:cueLog.filter(c=>c.kind==='sw').length};
  $('dres').hidden=false;
  if(url){pv.src=url;pv.parentElement.hidden=false}else pv.parentElement.hidden=true;
  const warns=[];
@@ -459,9 +517,9 @@ function showDrill(s,ev,url){
  const med=rt.length?rt[rt.length>>1]:NaN;
  if(c.length&&seen.length<c.length*0.7)warns.push(`号令${c.length}回のうち、映像で確認できたのは${seen.length}回。`);
  $('dwarn').innerHTML=warns.map(w=>`<p class="warn">${w}</p>`).join('');
- $('dcards').innerHTML=[[f2(med)+'秒','反応時間（中央値）'],[dirN.length?Math.round(dirOk.length/dirN.length*100)+'%':'—',`方向が正しい（${dirOk.length}/${dirN.length}）`],[hal.length?`${halOk.length}/${hal.length}`:'—','Halteで止まれた'],[arm.length?`${armOk.length}/${arm.length}`:'—','ファントで腕が先'],[lg.length?`${lg.filter(l=>l.okBk).length}/${lg.length}`:'—','ファントで後ろ脚が伸びた']].map(([v,l])=>`<div class="card"><b>${v}</b><span>${l}</span></div>`).join('');
+ $('dcards').innerHTML=[[f2(med)+'秒','反応時間（中央値）'],[dirN.length?Math.round(dirOk.length/dirN.length*100)+'%':'—',`方向が正しい（${dirOk.length}/${dirN.length}）`],[hal.length?`${halOk.length}/${hal.length}`:'—','Halteで止まれた'],[arm.length?`${armOk.length}/${arm.length}`:'—','ファントで腕が先'],[lg.length?`${lg.filter(l=>l.okBk).length}/${lg.length}`:'—','ファントで後ろ脚が伸びた'],[Number.isFinite(r.garde.lowPct)?Math.round(r.garde.lowPct)+'%':'—',`腰が落ちていた時間（前膝${+$('hipTh').value||140}°以下）`],[Number.isFinite(r.swordUpPct)?Math.round(r.swordUpPct)+'%':'—','剣先が上を向いていた時間（試験的）'],[`${nCue.hip}・${nCue.sw}`,'その場の注意（腰・剣）の回数']].map(([v,l])=>`<div class="card"><b>${v}</b><span>${l}</span></div>`).join('');
  $('dtab').innerHTML=c.length?`<thead><tr><th>時刻</th><th>号令</th><th>反応</th><th>方向</th><th>ファント</th><th></th></tr></thead><tbody>${c.map(x=>`<tr><td>${x.t.toFixed(1)}秒</td><td>${x.fr}</td><td>${!x.seen?'映っていない':Number.isFinite(x.react)?f2(x.react)+'秒':x.id==='halte'?'—':'動きなし'}</td><td>${x.still!==null?(x.still?'<span class="okc">静止OK</span>':'<span class="ng">動いた</span>'):x.dirOk===null?'—':x.dirOk?'<span class="okc">OK</span>':Math.abs(x.moved)<=0.08?'<span class="ng">動いていない</span>':'<span class="ng">逆方向</span>'}</td><td>${x.lunge?`腕${x.lunge.armFirst===null?'—':x.lunge.armFirst?'先':'<span class="ng">後</span>'}・後ろ膝${f0(x.lunge.bk)}°・すね${f0(x.lunge.shin)}°`:''}</td><td>${url?`<button type="button" data-t="${x.t}">見る</button>`:''}</td></tr>`).join('')}</tbody>`:'<tbody><tr><td>号令なし</td></tr></tbody>';
- if(rows[0]&&Date.now()-rows[0].at<60000){rows[0].react=med;rows[0].dirPct=dirN.length?Math.round(dirOk.length/dirN.length*100):null;try{localStorage.setItem('fw-log',JSON.stringify(rows))}catch(e){}drawLog()}
+ if(rows[0]&&Date.now()-rows[0].at<60000){rows[0].react=med;rows[0].low=Number.isFinite(r.garde.lowPct)?Math.round(r.garde.lowPct):null;rows[0].cueMode=$('cueMode').value;rows[0].dirPct=dirN.length?Math.round(dirOk.length/dirN.length*100):null;try{localStorage.setItem('fw-log',JSON.stringify(rows))}catch(e){}drawLog()}
  $('dres').scrollIntoView({behavior:'smooth'});
 }
 $('dtab').addEventListener('click',e=>{const t=parseFloat(e.target.dataset?.t);if(Number.isFinite(t)){pv.currentTime=Math.max(0,t-0.3);pv.play().catch(()=>{})}});

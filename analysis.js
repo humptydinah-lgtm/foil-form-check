@@ -10,7 +10,9 @@ export const DEFAULT_TH = {
   lShinMax: 15,               // lunge: front shin forward tilt max (deg)
   lKotMax: 0.02,              // lunge: knee ahead of toes, max (x leg length)
   elbowExt: 155,              // weapon arm counts as extended from this elbow angle (deg)
-  bobMax: 3.0                 // hip height wobble while moving, std in % of leg length
+  bobMax: 3.0,                // hip height wobble while moving, std in % of leg length
+  hipFkMax: 140,              // hips counted as "not low" when the front knee is straighter than this (deg)
+  swordUpMax: 35              // blade estimate counted as "pointing up" above this angle (deg)
 };
 
 const SIDES = {
@@ -29,6 +31,29 @@ export function angle(a, b, c) { // angle at b, degrees
 }
 function smooth(arr, k = 2) { // centered moving average, ignores NaN
   return arr.map((_, i) => mean(arr.slice(Math.max(0, i - k), i + k + 1)));
+}
+
+// Blade direction estimate: from the weapon-side wrist toward the index-finger knuckle.
+// MediaPipe does not see the foil itself. Positive = pointing up, 0 = level toward the opponent.
+const IDX = { L: 19, R: 20 };
+function swordAngle(P, A, dir) {
+  const wr = P[A.wr], ix = P[A.wr === 16 ? IDX.R : IDX.L];
+  if (wr.v < 0.5 || ix.v < 0.5 || dist(wr, ix) < 1e-6) return NaN;
+  return Math.atan2(-(ix.y - wr.y), (ix.x - wr.x) * dir) * 180 / Math.PI;
+}
+
+// One live frame (for spoken / sound cues during a drill). dir: +1 facing right in the picture, -1 left.
+export function liveCheck(lm, { dir = 1, hand = 'R', W = 1, H = 1 } = {}) {
+  if (!lm) return null;
+  const P = lm.map(p => ({ x: p.x * W, y: p.y * H, v: p.visibility ?? 1 }));
+  if (![23, 24, 25, 26, 27, 28].every(i => P[i].v >= 0.5)) return null;
+  const fs = (P[SIDES.R.ank].x - P[SIDES.L.ank].x) * dir >= 0 ? 'R' : 'L', F = SIDES[fs], Bk = SIDES[fs === 'R' ? 'L' : 'R'];
+  const L = (dist(P[23], P[25]) + dist(P[25], P[27]) + dist(P[24], P[26]) + dist(P[26], P[28])) / 2;
+  return {
+    fk: angle(P[F.hip], P[F.knee], P[F.ank]), bk: angle(P[Bk.hip], P[Bk.knee], P[Bk.ank]),
+    w: L ? (P[F.ank].x - P[Bk.ank].x) * dir / L : NaN,
+    sw: swordAngle(P, SIDES[hand === 'L' ? 'L' : 'R'], dir)
+  };
 }
 
 export function analyze(series, { hand = 'R', W = 1, H = 1, th = DEFAULT_TH } = {}) {
@@ -67,7 +92,8 @@ export function analyze(series, { hand = 'R', W = 1, H = 1, th = DEFAULT_TH } = 
       fa: P[F.ank].x * dir / L,
       shin: Math.atan2((P[F.knee].x - P[F.ank].x) * dir, P[F.ank].y - P[F.knee].y) * 180 / Math.PI,
       kot: toeVis ? (P[F.knee].x - P[F.toe].x) * dir / L : NaN,
-      lean: Math.atan2((sh.x - hip.x) * dir, hip.y - sh.y) * 180 / Math.PI
+      lean: Math.atan2((sh.x - hip.x) * dir, hip.y - sh.y) * 180 / Math.PI,
+      sw: swordAngle(P, A, dir)
     };
   });
   const col = k => fr.map(f => f.ok ? f[k] : NaN);
@@ -121,6 +147,11 @@ export function analyze(series, { hand = 'R', W = 1, H = 1, th = DEFAULT_TH } = 
   garde.okBk = garde.bk >= th.gBkMin && garde.bk <= th.gBkMax;
   garde.okW = garde.w >= th.gWMin && garde.w <= th.gWMax;
   garde.okLean = Math.abs(garde.lean) <= th.leanMax;
+  // share of en-garde time with the hips low enough, and with the blade estimate pointing up
+  const lowN = gIdx.filter(i => Number.isFinite(fr[i].fk));
+  garde.lowPct = lowN.length ? lowN.filter(i => fr[i].fk <= th.hipFkMax).length / lowN.length * 100 : NaN;
+  const swN = fr.map((f, i) => i).filter(i => fr[i].ok && !near(fr[i].t) && Number.isFinite(fr[i].sw));
+  const swordUpPct = swN.length ? swN.filter(i => fr[i].sw > th.swordUpMax).length / swN.length * 100 : NaN;
 
   // hip height wobble while moving (outside lunges)
   const mIdx = fr.map((f, i) => i).filter(i => fr[i].ok && !near(fr[i].t));
@@ -128,7 +159,7 @@ export function analyze(series, { hand = 'R', W = 1, H = 1, th = DEFAULT_TH } = 
 
   return {
     ok: true, quality, dir, L, frames: fr, ws, lunges, garde,
-    bob, okBob: Number.isFinite(bob) ? bob <= th.bobMax : null,
+    bob, okBob: Number.isFinite(bob) ? bob <= th.bobMax : null, swordUpPct,
     duration: series.length ? series.at(-1).t - series[0].t : 0
   };
 }
