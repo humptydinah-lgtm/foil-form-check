@@ -27,6 +27,8 @@ header small{color:#c9ced8;font-size:14px}header a{color:#fff}
 #cstat{position:absolute;left:10px;top:10px;padding:4px 10px;border-radius:6px;font-size:14px;font-weight:700;background:#000a}
 .cue{display:flex;flex-wrap:wrap;gap:4px 18px;justify-content:center;align-items:center;margin-top:10px;font-size:15px;color:#e6e8ec}
 .cue input[type=number]{width:72px;font:16px "Noto Sans JP",sans-serif;min-height:40px;border-radius:8px;padding:4px 6px}
+.tb{min-height:40px;padding:0 14px;background:transparent;color:#fff;border-color:#6b717d;font-size:15px}
+#cueFlash{white-space:nowrap;position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:9;color:#fff;font:800 clamp(26px,7vw,56px)/1.1 "Noto Sans JP",sans-serif;padding:10px 26px;border-radius:14px;box-shadow:0 6px 24px #0006;pointer-events:none}
 #cmsg{color:#c9ced8;font-size:14px;margin:8px 0 0;min-height:1.4em}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;margin:14px 0}
 .card{border:1px solid var(--line);border-radius:12px;padding:14px}
@@ -91,6 +93,7 @@ footer{font-size:13px;color:var(--sub)}
 <body>
 <header class="band"><div class="wrap"><h1>フルーレ・フットワーク</h1><small>フランス語の号令で動く練習・<a href="./">フォームチェックへ</a></small></div></header>
 
+<div id="cueFlash" hidden></div>
 <section class="band stage"><div class="wrap">
   <div class="lights"><div class="lamp r" id="lampR"></div><div class="lamp g" id="lampG"></div></div>
   <div id="cmd">En garde</div>
@@ -120,6 +123,7 @@ footer{font-size:13px;color:var(--sub)}
       <label>上向きがこの角度を超えたら <input id="swTh" type="number" min="10" max="80" value="35">°</label>
       <label>注意のしかた <select id="cueMode"><option value="sound">効果音</option><option value="ja">日本語の声</option><option value="both">両方</option></select></label>
       <label class="camT"><input type="checkbox" id="praise" checked> 直せたらほめる・セットごとに点数</label>
+      <span id="cueTest" style="display:flex;gap:6px;flex-wrap:wrap">試す：<button type="button" data-k="hip" class="tb">腰</button><button type="button" data-k="sw" class="tb">剣先</button><button type="button" data-k="good" class="tb">ほめる</button></span>
     </div>
     <p id="cmsg">スマホを真横・2.5〜4m先に固定し、全身が入るようにする。</p>
   </div>
@@ -232,9 +236,10 @@ $('voice').addEventListener('change',e=>{const v=(speechSynthesis.getVoices()||[
 $('vtest').addEventListener('click',()=>say('En garde. Prêts? Allez! Marche. Rompez. Fente.'));
 function noteVoice(){$('voiceNote').textContent=frVoice?`音声：${frVoice.name}（フランス語）`:tts?'音声：Claudeの音声（フランス語）':'音声：この端末にフランス語の音声が見つからない。文字表示のみ。'}
 if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}else noteVoice();
+let jaBusy=false;
 function say(text){
  const r=parseFloat($('rate').value);
- if(frVoice){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.voice=frVoice;u.lang=frVoice.lang;u.rate=r;speechSynthesis.speak(u)}
+ if(frVoice){if(!jaBusy)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.voice=frVoice;u.lang=frVoice.lang;u.rate=r;speechSynthesis.speak(u)}
  else if(tts){tts.speak(text,{language:'fr',rate:r}).catch(()=>{})}
 }
 
@@ -364,7 +369,7 @@ function finish(done){
  if(recOn)endRec();
  try{wl?.release()}catch(e){}
 }
-$('go').addEventListener('click',()=>{if(run)finish(false);else{if(frVoice){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}start()}});
+$('go').addEventListener('click',()=>{unlockAudio();if(run)finish(false);else{if(frVoice){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}start()}});
 $('pause').addEventListener('click',()=>{if(!run)return;paused=!paused;$('pause').textContent=paused?'再開':'一時停止';if(paused){clearTimeout(nextT);try{speechSynthesis.cancel()}catch(e){}$('phase').textContent='停止中'}else{status();if(phase==='work')nextT=setTimeout(issue,800);if(phase==='intro')startWork()}});
 resetView();
 
@@ -448,20 +453,32 @@ const CUEF=['cueHip','hipTh','cueSw','swTh','cueMode','praise'];
 try{const c=JSON.parse(localStorage.getItem('fw-cue')||'{}');CUEF.forEach(f=>{if(c[f]!==undefined){const el=$(f);if(el.type==='checkbox')el.checked=c[f];else el.value=c[f]}})}catch(e){}
 document.querySelector('.cue').addEventListener('change',()=>{const c={};CUEF.forEach(f=>{const el=$(f);c[f]=el.type==='checkbox'?el.checked:el.value});try{localStorage.setItem('fw-cue',JSON.stringify(c))}catch(e){}});
 let actx=null;
-function beep(freqs,len=.09,gap=.03,vol=.25){
- try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume();
-  let t=actx.currentTime+.01;for(const f of freqs){const o=actx.createOscillator(),g=actx.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+len+.02);t+=len+gap}}catch(e){}
+function unlockAudio(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}catch(e){}}
+function beep(freqs,len=.09,gap=.03,vol=.5,type='triangle'){
+ try{unlockAudio();
+  let t=actx.currentTime+.01;for(const f of freqs){const o=actx.createOscillator(),g=actx.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+len+.02);t+=len+gap}}catch(e){}
 }
-const SND={hip:[330,247],sw:[1175,1568],good:[784,988,1319]};
+// hip: low buzzer "buu-buu"; blade: three high "pi-pi-pi"; good: bright rising chime
+const SND={hip:()=>beep([196,147],.22,.06,.55,'sawtooth'),sw:()=>beep([1760,1760,1760],.06,.05,.45,'square'),good:()=>beep([1047,1319,1568,2093],.12,.0,.45,'sine')};
 const JA={hip:['おしり、ひくく','ひくく！'],sw:['けんさき、まえ','けんさき！'],good:['いいね！','ナイス！','そのまま！']};
 let jaVoice=null;function pickJa(){const v=speechSynthesis?.getVoices?.()||[];jaVoice=v.find(x=>/^ja/i.test(x.lang))||null}
 if('speechSynthesis' in window){pickJa();speechSynthesis.addEventListener?.('voiceschanged',pickJa)}
-function sayJa(t){if(!jaVoice||speechSynthesis.speaking)return false;const u=new SpeechSynthesisUtterance(t);u.voice=jaVoice;u.lang=jaVoice.lang;u.rate=1.1;speechSynthesis.speak(u);return true}
+// Japanese cue: queued right after the French command instead of being skipped; one cue at a time
+function sayJa(t){
+ if(!('speechSynthesis' in window)||jaBusy)return false;
+ const u=new SpeechSynthesisUtterance(t);if(jaVoice)u.voice=jaVoice;u.lang=jaVoice?.lang||'ja-JP';u.rate=1.15;u.volume=1;
+ jaBusy=true;const off=()=>{jaBusy=false};u.onend=off;u.onerror=off;setTimeout(off,4000);
+ speechSynthesis.speak(u);return true}
 const pickOne=a=>a[Math.floor(Math.random()*a.length)];
+const FLASH={hip:['おしり ひくく','#d7263d'],sw:['けんさき まえ','#c77700'],good:['いいね！','#1fa34a']};let flashT=0;
+function flashCue(kind){const el=$('cueFlash'),[t,c]=FLASH[kind];el.textContent=t;el.style.background=c;el.hidden=false;clearTimeout(flashT);flashT=setTimeout(()=>{el.hidden=true},1300)}
+$('cueTest').addEventListener('click',e=>{const k=e.target.dataset.k;if(!k)return;unlockAudio();const m=$('cueMode').value;if(m!=='ja')SND[k]();if(m!=='sound')sayJa(pickOne(JA[k]));flashCue(k);
+ if(m!=='sound'&&!jaVoice)cmsg('この端末で日本語の声が見つからない。端末の標準の声で読む（声が出なければ効果音を使う）。')});
 function cue(kind){
  const m=$('cueMode').value;
- if(m!=='ja')beep(SND[kind]);
- if(m!=='sound'){if(!sayJa(pickOne(JA[kind]))&&m==='ja')beep(SND[kind])}
+ if(m!=='ja')SND[kind]();
+ if(m!=='sound'){if(!sayJa(pickOne(JA[kind]))&&m==='ja')SND[kind]()}
+ flashCue(kind);
  if(recOn&&kind!=='good')cueLog.push({t:(performance.now()-t0)/1000,kind});
 }
 const CS={hipSince:0,swSince:0,lastCue:0,waitFix:null,fixSince:0,low:0,all:0,swUp:0,swAll:0};let cueLog=[];
@@ -487,7 +504,7 @@ function reportSet(){
  const isBest=pct>best;if(isBest)try{localStorage.setItem('fw-best-low',pct)}catch(e){}
  const txt=`こしキープ ${pct}点${isBest&&best?'・ベスト更新！':''}`;
  $('ja').textContent=txt+(CS.swAll?`（剣先が上：${Math.round(CS.swUp/CS.swAll*100)}%）`:'');
- if($('praise').checked&&$('cueMode').value!=='sound')setTimeout(()=>sayJa(txt.replace('・',' ')),1200);else if($('praise').checked&&isBest)setTimeout(()=>beep(SND.good),900);
+ if($('praise').checked&&$('cueMode').value!=='sound')setTimeout(()=>sayJa(txt.replace('・',' ')),1200);else if($('praise').checked&&isBest)setTimeout(()=>SND.good(),900);
  Object.assign(CS,{low:0,all:0,swUp:0,swAll:0});
 }
 
