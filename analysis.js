@@ -41,7 +41,10 @@ export function analyze(series, { hand = 'R', W = 1, H = 1, th = DEFAULT_TH } = 
   if (nValid < 10) return { ok: false, quality, reason: 'few' };
 
   // facing direction: the weapon-side ankle is normally the front one
-  const dir = Math.sign(median(pts.map((P, i) => ok[i] ? P[SIDES[wsd].ank].x - P[SIDES[osd].ank].x : NaN))) || 1;
+  // facing direction: where the toes point (toe ahead of heel), which does not depend on left/right labels;
+  // fall back to the weapon-side ankle being the front one
+  const toeDir = Math.sign(median(pts.map((P, i) => ok[i] && P[31].v >= 0.4 && P[29].v >= 0.4 && P[32].v >= 0.4 && P[30].v >= 0.4 ? (P[31].x - P[29].x) + (P[32].x - P[30].x) : NaN)));
+  const dir = toeDir || Math.sign(median(pts.map((P, i) => ok[i] ? P[SIDES[wsd].ank].x - P[SIDES[osd].ank].x : NaN))) || 1;
   const L = median(pts.map((P, i) => ok[i] ? (dist(P[23], P[25]) + dist(P[25], P[27]) + dist(P[24], P[26]) + dist(P[26], P[28])) / 2 : NaN));
 
   const fr = series.map((f, i) => {

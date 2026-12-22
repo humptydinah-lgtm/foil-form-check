@@ -108,6 +108,8 @@ footer{font-size:13px;color:var(--sub)}
     <label class="camT"><input type="checkbox" id="camOn"> カメラで撮影して判定する</label>
     <select id="hand" aria-label="利き手"><option value="R">右利き</option><option value="L">左利き</option></select>
     <select id="facing" aria-label="カメラ"><option value="environment">背面カメラ</option><option value="user">前面カメラ</option></select>
+    <select id="camdev" aria-label="使うカメラ" hidden></select>
+    <label class="camT" style="font-weight:400;margin-left:8px"><input type="checkbox" id="recAudio" checked> 録画に音を入れる</label>
     <div class="view" id="view" hidden><video id="cv" playsinline muted></video><canvas id="cov"></canvas><div id="cstat"></div></div>
     <p id="cmsg">スマホを真横・2.5〜4m先に固定し、全身が入るようにする。</p>
   </div>
@@ -117,7 +119,8 @@ footer{font-size:13px;color:var(--sub)}
   <h2>撮影した練習の判定</h2>
   <div id="dwarn"></div>
   <div class="cards" id="dcards"></div>
-  <div class="view" style="max-width:820px"><video id="pv" playsinline muted controls></video><canvas id="pov"></canvas></div>
+  <div class="view" style="max-width:820px"><video id="pv" playsinline controls></video><canvas id="pov"></canvas></div>
+  <p style="margin:10px 0"><button type="button" id="saveVid" style="background:var(--green);color:#fff">動画を保存</button> <span id="saveNote" class="hint"></span></p>
   <p class="hint">反応時間は「号令が出た瞬間」から「腰か足幅がはっきり動き始めた瞬間」まで。端末の読み上げの遅れ（0.1〜0.3秒程度、端末で違う）を含む。方向は進む号令・下がる号令だけ判定する。</p>
   <div class="scroll"><table id="dtab"></table></div>
 </div></section>
@@ -312,6 +315,10 @@ function pool(){
  if(pos<-3.5)p=p.filter(m=>m.dx>=0).length?p.filter(m=>m.dx>=0):p;
  if(last&&p.length>2)p=p.filter(m=>m.id!==last.id);
  if(last?.id==='halte')p=p.filter(m=>m.id!=='halte');
+ // camera on: keep the fencer inside the frame
+ const g=frameGuard();
+ if(g==='back'){const q=p.filter(m=>m.dx<-0.1);if(q.length)p=q}
+ if(g==='fwd'){const q=p.filter(m=>m.dx>0.1&&m.id!=='fleche');if(q.length)p=q}
  return p;
 }
 function show(m){$('cmd').textContent=m.fr;$('kana').textContent=m.k;$('ja').textContent=m.ja}
@@ -371,17 +378,49 @@ let wl=null;async function wake(){try{wl=await navigator.wakeLock?.request('scre
 /* camera + pose */
 const cvid=$('cv'),cov=$('cov');let stream=null,camLive=false,recOn=false,t0=0,series=[],events=[],mrec=null,chunks=[];
 const cmsg=t=>{$('cmsg').textContent=t};
+async function openStream(deviceId){
+ stream?.getTracks().forEach(t=>t.stop());
+ const video=deviceId?{deviceId:{exact:deviceId},width:{ideal:1280},height:{ideal:720}}:{facingMode:$('facing').value,width:{ideal:1280},height:{ideal:720}};
+ const audio=$('recAudio').checked?{echoCancellation:false,noiseSuppression:false,autoGainControl:true}:false;
+ try{stream=await navigator.mediaDevices.getUserMedia({video,audio})}
+ catch(err){if(!audio)throw err;stream=await navigator.mediaDevices.getUserMedia({video,audio:false});cmsg('マイクを使えないので、音なしで録画する。')}
+ cvid.srcObject=stream;await cvid.play();
+ // list the cameras (e.g. the ultra-wide one) once permission is given
+ try{const cur=stream.getVideoTracks()[0]?.getSettings?.().deviceId,list=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'),sel=$('camdev');
+  sel.textContent='';list.forEach((d,i)=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||('カメラ'+(i+1));o.selected=d.deviceId===cur;sel.append(o)});sel.hidden=list.length<2}catch(e){}
+}
 $('camOn').addEventListener('change',async e=>{
  if(!e.target.checked){stopCam();return}
  cmsg('骨格推定モデルを読み込み中…（初回のみ、約15MB）');
- try{await getLandmarker();stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:$('facing').value,width:{ideal:1280},height:{ideal:720}},audio:false})}
+ try{await getLandmarker();await openStream()}
  catch(err){cmsg('カメラかモデルを使えない：'+(err.message||err.name));e.target.checked=false;stream=null;return}
- cvid.srcObject=stream;await cvid.play();$('view').hidden=false;camLive=true;cmsg('全身が入ったら「スタート」。撮影は練習の開始から終了まで自動。');requestAnimationFrame(camLoop);
+ $('view').hidden=false;camLive=true;cmsg('全身が入ったら「スタート」。引きが足りないときは、カメラの一覧から「超広角」を選ぶか、離れて置く。');requestAnimationFrame(camLoop);
 });
+$('camdev').addEventListener('change',async e=>{if(!stream||recOn)return;try{await openStream(e.target.value)}catch(err){cmsg('そのカメラは使えない：'+(err.message||err.name))}});
+$('recAudio').addEventListener('change',async()=>{if(!stream||recOn)return;try{await openStream($('camdev').value||undefined)}catch(err){cmsg('カメラを開き直せない：'+(err.message||err.name))}});
 function stopCam(){camLive=false;stream?.getTracks().forEach(t=>t.stop());stream=null;cvid.srcObject=null;$('view').hidden=true}
+/* frame guard: where the fencer is in the picture (0 = back edge, 1 = front edge) */
+const G2={t:0,seen:false,front:.5,back:.5},dirH=[];
+function trackFrame(lm,now){
+ if(!lm){G2.seen=false;return}
+ const xs=lm.filter(p=>(p.visibility??1)>=0.5).map(p=>p.x);if(xs.length<6){G2.seen=false;return}
+ // facing direction from where the toes point (toe ahead of heel); does not depend on left/right labels
+ const v=i=>(lm[i].visibility??0)>=0.4,toe=(v(31)&&v(29)?lm[31].x-lm[29].x:0)+(v(32)&&v(30)?lm[32].x-lm[30].x:0);
+ // learn the direction only while the whole body is in the picture, then keep it when the body is cut off
+ if(fullBody(lm)&&v(29)&&v(30)&&v(31)&&v(32)&&Math.abs(toe)>0.005){dirH.push(Math.sign(toe));if(dirH.length>90)dirH.shift()}
+ const d=dirH.reduce((a,b)=>a+b,0)>=0?1:-1,mx=Math.max(...xs),mn=Math.min(...xs);
+ Object.assign(G2,{t:now,seen:true,front:d>0?mx:1-mn,back:d>0?mn:1-mx});
+}
+function frameGuard(){
+ if(!camLive)return null;
+ if(!G2.seen&&performance.now()-G2.t>700)return (1-G2.front)<G2.back?'back':'fwd';
+ if(G2.front>0.82)return 'back';
+ if(G2.back<0.15)return 'fwd';
+ return null;
+}
 function camLoop(now){
  if(!camLive)return;
- if(cvid.readyState>=2){const lm=detect(cvid,now);drawPose(cov,cvid,lm,{hand:$('hand').value});const ok=fullBody(lm);$('cstat').textContent=recOn?'● 撮影中':ok?'全身OK':'全身が映っていない';$('cstat').style.color=recOn?'#ff8a96':ok?'#3ddc7a':'#ffb3bb';if(recOn)series.push({t:(now-t0)/1000,lm})}
+ if(cvid.readyState>=2){const lm=detect(cvid,now);drawPose(cov,cvid,lm,{hand:$('hand').value});trackFrame(lm,now);const ok=fullBody(lm),g=frameGuard();$('cstat').textContent=(recOn?'● 撮影中 ':'')+(g==='back'?'前が切れそう→下がる号令で戻す':g==='fwd'?'後ろが切れそう→進む号令で戻す':recOn?'':ok?'全身OK':'全身が映っていない');$('cstat').style.color=recOn?'#ff8a96':ok?'#3ddc7a':'#ffb3bb';if(recOn)series.push({t:(now-t0)/1000,lm})}
  requestAnimationFrame(camLoop);
 }
 function beginRec(){
@@ -390,12 +429,21 @@ function beginRec(){
 }
 function endRec(){
  recOn=false;const s=series,ev=events;
- const done=url=>{showDrill(s,ev,url)};
- if(mrec&&mrec.state!=='inactive'){mrec.onstop=()=>done(chunks.length?URL.createObjectURL(new Blob(chunks,{type:chunks[0].type})):null);mrec.stop()}else done(null);
+ const done=blob=>{lastBlob=blob;devs=ev;showDrill(s,ev,blob?URL.createObjectURL(blob):null)};
+ if(mrec&&mrec.state!=='inactive'){mrec.onstop=()=>done(chunks.length?new Blob(chunks,{type:chunks[0].type||mrec.mimeType}):null);mrec.stop()}else done(null);
 }
 
 /* drill results */
-const pv=$('pv'),pov=$('pov');let dres=null,dser=null;
+const pv=$('pv'),pov=$('pov');let dres=null,dser=null,lastBlob=null,devs=[];
+$('saveVid').addEventListener('click',async()=>{
+ if(!lastBlob){$('saveNote').textContent='保存できる動画がない。';return}
+ const d=new Date(),pad=n=>String(n).padStart(2,'0'),ext=/mp4/.test(lastBlob.type)?'mp4':'webm';
+ const name=`fleuret-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.${ext}`;
+ const file=new File([lastBlob],name,{type:lastBlob.type});
+ try{if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file]});$('saveNote').textContent='共有メニューから「ビデオを保存」で写真アプリに入る。';return}}catch(e){if(e.name==='AbortError')return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();a.remove();
+ $('saveNote').textContent=`${name} をダウンロードした。`;
+});
 const f2=v=>Number.isFinite(v)?v.toFixed(2):'—',f0=v=>Number.isFinite(v)?Math.round(v):'—';
 function showDrill(s,ev,url){
  const W=cvid.videoWidth||1280,H=cvid.videoHeight||720;
@@ -418,7 +466,9 @@ function showDrill(s,ev,url){
 }
 $('dtab').addEventListener('click',e=>{const t=parseFloat(e.target.dataset?.t);if(Number.isFinite(t)){pv.currentTime=Math.max(0,t-0.3);pv.play().catch(()=>{})}});
 function pvLoop(){
- if(dser&&!$('dres').hidden&&pv.src){let lo=0,hi=dser.length-1;const t=pv.currentTime;while(lo<hi){const m=(lo+hi)>>1;if(dser[m].t<t)lo=m+1;else hi=m}const f=dres?.frames?.[lo];drawPose(pov,pv,dser[lo]?.lm,{hand:$('hand').value,front:f?.ok?f.front:undefined})}
+ if(dser&&!$('dres').hidden&&pv.src){let lo=0,hi=dser.length-1;const t=pv.currentTime;while(lo<hi){const m=(lo+hi)>>1;if(dser[m].t<t)lo=m+1;else hi=m}const f=dres?.frames?.[lo];drawPose(pov,pv,dser[lo]?.lm,{hand:$('hand').value,front:f?.ok?f.front:undefined});
+  let e=null;for(const x of devs)if(x.t<=t)e=x;else break;
+  if(e&&t-e.t<1.6){const c=pov.getContext('2d'),k=devicePixelRatio||1;c.font=`800 ${28*k}px "Barlow Condensed",sans-serif`;const w=c.measureText(e.fr).width;c.fillStyle='#000a';c.fillRect(10*k,10*k,w+24*k,40*k);c.fillStyle='#fff';c.fillText(e.fr,22*k,40*k)}}
  requestAnimationFrame(pvLoop);
 }
 requestAnimationFrame(pvLoop);
