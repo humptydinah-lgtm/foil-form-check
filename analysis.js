@@ -164,6 +164,65 @@ export function analyze(series, { hand = 'R', W = 1, H = 1, th = DEFAULT_TH } = 
   };
 }
 
+// ---- Reaction game "back straight, step back" (react.html) ----
+// After a signal, the fencer should step back without bending the upper body forward (ducking).
+export const REACT_TH = {
+  back: 0.15,      // hips must travel back at least this far (x leg length) to count as a step back
+  win: 1.5,        // judged during this many seconds after the signal
+  leanUp: 15,      // ducking: upper body leans forward this much more than before the signal (deg)
+  leanAbs: 35,     // ducking: or leans forward more than this at any moment (deg)
+  trunkDrop: 0.25, // ducking: or the shoulders drop toward the hips by this share of the trunk height
+  gardeFk: 150     // counts as "en garde" when the front knee is bent more than this (deg)
+};
+
+// One frame, for the reaction game. dir: +1 facing right in the picture, -1 left.
+// hx: hip position along the facing direction (leg lengths), lean: upper body forward lean (deg, + = toward the opponent),
+// trunk: shoulder height above the hips (leg lengths), fk: front knee angle, w: stance width.
+export function reactMetrics(lm, { dir = 1, W = 1, H = 1 } = {}) {
+  if (!lm) return null;
+  const P = lm.map(p => ({ x: p.x * W, y: p.y * H, v: p.visibility ?? 1 }));
+  if (![11, 12, 23, 24, 25, 26, 27, 28].every(i => P[i].v >= 0.5)) return null;
+  const L = (dist(P[23], P[25]) + dist(P[25], P[27]) + dist(P[24], P[26]) + dist(P[26], P[28])) / 2;
+  if (!L) return null;
+  const hip = { x: (P[23].x + P[24].x) / 2, y: (P[23].y + P[24].y) / 2 }, sh = { x: (P[11].x + P[12].x) / 2, y: (P[11].y + P[12].y) / 2 };
+  const fs = (P[SIDES.R.ank].x - P[SIDES.L.ank].x) * dir >= 0 ? 'R' : 'L', F = SIDES[fs], Bk = SIDES[fs === 'R' ? 'L' : 'R'];
+  return {
+    hx: hip.x * dir / L,
+    lean: Math.atan2((sh.x - hip.x) * dir, hip.y - sh.y) * 180 / Math.PI,
+    trunk: (hip.y - sh.y) / L,
+    fk: angle(P[F.hip], P[F.knee], P[F.ank]),
+    w: (P[F.ank].x - P[Bk.ank].x) * dir / L
+  };
+}
+
+// En garde: knees bent, feet apart, upper body not bent over.
+export const inGarde = (m, th = REACT_TH) => !!m && m.fk <= th.gardeFk && m.w >= 0.35 && m.w <= 1.4 && m.lean < th.leanAbs;
+
+// Judge one signal. frames: [{t, m}] with m from reactMetrics (or null). sigT: time of the signal.
+// kind: 'good' = stepped back, back straight / 'duck' = bent forward / 'stay' = did not step back / null = not seen
+export function judgeReaction(frames, sigT, th = REACT_TH) {
+  const pre = frames.filter(f => f.m && f.t >= sigT - 0.5 && f.t <= sigT);
+  const win = frames.filter(f => f.t > sigT && f.t <= sigT + th.win);
+  const seenWin = win.filter(f => f.m);
+  const out = { t: sigT, kind: null, seen: false, back: NaN, react: NaN, leanBase: NaN, leanMax: NaN, trunkRatio: NaN };
+  if (pre.length < 3 || seenWin.length < 5) return out;
+  out.seen = true;
+  const base = { hx: median(pre.map(f => f.m.hx)), lean: median(pre.map(f => f.m.lean)), trunk: median(pre.map(f => f.m.trunk)) };
+  // 3-frame moving average to keep single bad detections from deciding the result
+  const sm = k => seenWin.map((f, i) => mean(seenWin.slice(Math.max(0, i - 1), i + 2).map(g => g.m[k])));
+  const hx = sm('hx'), lean = sm('lean'), trunk = sm('trunk');
+  const rel = hx.map(v => v - base.hx);
+  out.back = -Math.min(...rel);
+  const ri = rel.findIndex(v => v <= -0.08);
+  out.react = ri >= 0 ? seenWin[ri].t - sigT : NaN;
+  out.leanBase = base.lean; out.leanMax = Math.max(...lean);
+  out.trunkRatio = base.trunk > 0 ? Math.min(...trunk) / base.trunk : NaN;
+  const duck = out.leanMax - base.lean >= th.leanUp || out.leanMax >= th.leanAbs || out.trunkRatio <= 1 - th.trunkDrop;
+  out.duck = duck; out.stepped = out.back >= th.back;
+  out.kind = duck ? 'duck' : out.stepped ? 'good' : 'stay';
+  return out;
+}
+
 // Drill analysis: commands called at known times, checked against the pose series.
 // events: [{t, id, fr, dx}] where dx is the expected net hip travel (m, + forward) of that command.
 // Movement thresholds are in leg lengths. Reaction time includes the speech delay of the device.
