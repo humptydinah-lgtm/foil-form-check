@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>背中まっすぐで下がる</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1115);--ink:light-dark(#15171b,#eef0f3);--sub:light-dark(#5b6170,#a3a9b6);--steel:#2b2f36;--line:light-dark(#d9dce2,#2c313a);--soft:light-dark(#f2f3f5,#181b21);--red:#d7263d;--green:#1fa34a;--amber:#c77700}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(18px,3vw,36px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+header.band{background:var(--steel);color:#fff;padding-block:14px}
+header .wrap{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+h1{font:900 clamp(24px,5vw,36px)/1.15 "Noto Sans JP",sans-serif;margin:0}
+header small{color:#c9ced8;font-size:14px}header a{color:#fff}
+h2{font:800 22px/1.2 "Noto Sans JP",sans-serif;margin:0 0 12px}
+.stage{background:var(--steel);color:#fff;padding-top:12px}
+#big{font:900 clamp(44px,12vw,104px)/1.1 "Noto Sans JP",sans-serif;text-align:center;min-height:1.2em;margin:4px 0;transition:color .1s}
+#sub{text-align:center;color:#c9ced8;font-size:16px;min-height:3em;max-width:640px;margin:0 auto}
+.status{display:flex;justify-content:center;gap:clamp(16px,5vw,48px);margin:12px 0 6px;flex-wrap:wrap}
+.status div{text-align:center}
+.status b{display:block;font:800 44px/1 "Barlow Condensed",sans-serif}
+.status span{color:#c9ced8;font-size:13px}
+#nGood{color:#5fe08e}#nDuck{color:#ff7a88}
+.ctrl{display:flex;gap:12px;justify-content:center;margin:14px 0 4px;flex-wrap:wrap}
+button{font:700 16px "Noto Sans JP",sans-serif;min-height:48px;padding:0 22px;border-radius:10px;border:2px solid transparent;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #4b8dff;outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+#go{background:var(--green);color:#fff;min-width:170px;font-size:18px}
+#go.stop{background:var(--red)}
+.camBox{max-width:760px;margin:12px auto 0;text-align:center}
+.camT{display:inline-flex;gap:10px;align-items:center;font-weight:700;min-height:44px;cursor:pointer}
+.camT input{width:22px;height:22px;accent-color:var(--green)}
+.camBox select{font:16px "Noto Sans JP",sans-serif;min-height:40px;border-radius:8px;margin-left:8px}
+.view{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:16/9;margin-top:10px}
+.view video,.view canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#cstat{position:absolute;left:10px;top:10px;padding:4px 10px;border-radius:6px;font-size:14px;font-weight:700;background:#000a}
+#cmsg{color:#c9ced8;font-size:14px;margin:8px 0 0;min-height:1.4em}
+#flash{white-space:nowrap;position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:9;color:#fff;font:900 clamp(28px,8vw,60px)/1.1 "Noto Sans JP",sans-serif;padding:10px 28px;border-radius:14px;box-shadow:0 6px 24px #0006;pointer-events:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px}
+.set{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 14px;align-items:center}
+.set label{font-size:15px}
+.set input,.set select{font:16px "Noto Sans JP",sans-serif;width:120px;min-height:44px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.hint{font-size:14px;color:var(--sub);margin:10px 0 0}
+.tb{min-height:40px;padding:0 14px;background:var(--soft);color:var(--ink);border-color:var(--line);font-size:15px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.good{color:var(--green);font-weight:700}.duck{color:var(--red);font-weight:700}.stay{color:var(--amber);font-weight:700}
+#log{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+#log li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px;flex-wrap:wrap}
+.week{display:flex;gap:24px;margin-bottom:12px;flex-wrap:wrap}
+.week b{display:block;font:800 40px/1 "Barlow Condensed",sans-serif;color:var(--red)}
+.week span{font-size:13px;color:var(--sub)}
+ol.how{margin:0;padding-left:1.4em}ol.how li{margin-bottom:6px}
+footer{font-size:13px;color:var(--sub)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap"><h1>背中まっすぐで下がる</h1><small>合図が鳴ったら、かがまずに1歩下がる練習・<a href="./">フォームチェック</a>・<a href="drill.html">フットワーク</a></small></div></header>
+
+<div id="flash" hidden></div>
+<section class="band stage"><div class="wrap">
+  <div id="big">じゅんび</div>
+  <div id="sub">カメラをオンにして、真横から全身が映るようにする。</div>
+  <div class="status">
+    <div><b id="nTry">0/10</b><span>回目</span></div>
+    <div><b id="nGood">0</b><span>下がれた</span></div>
+    <div><b id="nDuck">0</b><span>かがんだ</span></div>
+    <div><b id="nReact">—</b><span>反応（秒）</span></div>
+  </div>
+  <div class="ctrl"><button id="go" type="button" disabled>スタート</button></div>
+  <div class="camBox">
+    <label class="camT"><input type="checkbox" id="camOn"> カメラをオンにする</label>
+    <select id="hand" aria-label="利き手"><option value="L" selected>左利き</option><option value="R">右利き</option></select>
+    <select id="facing" aria-label="カメラ"><option value="environment">背面カメラ</option><option value="user">前面カメラ</option></select>
+    <select id="camdev" aria-label="使うカメラ" hidden></select>
+    <div class="view" id="view" hidden><video id="cv" playsinline muted></video><canvas id="cov"></canvas><div id="cstat"></div></div>
+    <p id="cmsg">スマホを真横・2.5〜4m先に固定する。後ろに1〜2歩下がれる場所をあけておく。</p>
+  </div>
+</div></section>
+
+<section class="band" id="res" hidden><div class="wrap">
+  <h2>今回の結果</h2>
+  <div class="scroll"><table id="rtab"></table></div>
+  <p class="hint">「下がった距離」は脚の長さを1とした値。「上体の傾き」は合図の前→いちばん倒れたとき（前に倒れるとプラス）。</p>
+</div></section>
+
+<section class="band"><div class="wrap grid">
+  <div>
+    <h2>やり方</h2>
+    <ol class="how">
+      <li>構えると「…」に変わる。少しすると合図（ピピッ）が鳴る。</li>
+      <li>鳴ったら、<b>背中をまっすぐにしたまま1歩下がる</b>。</li>
+      <li>1.5秒で判定：<span class="good">下がれた</span>／<span class="duck">かがんだ</span>（上体が前に倒れた）／<span class="stay">下がれなかった</span></li>
+      <li>前に戻って構えると、次が始まる。</li>
+    </ol>
+    <p class="hint">合図はアプリが出すので、横から声をかけなくていい。1回5分以内、元気なうちに。</p>
+    <h2 style="margin-top:24px">設定</h2>
+    <div class="set">
+      <label for="n">回数</label><input id="n" type="number" min="3" max="30" value="10">
+      <label for="minW">合図までの間・最短（秒）</label><input id="minW" type="number" min="0.8" max="6" step="0.1" value="1.5">
+      <label for="maxW">合図までの間・最長（秒）</label><input id="maxW" type="number" min="1" max="8" step="0.1" value="4">
+      <label for="sig">合図</label><select id="sig"><option value="sound">ピピッ（音）</option><option value="voice">「いくよ」（声）</option><option value="both">両方</option></select>
+      <label for="fb">結果の伝え方</label><select id="fb"><option value="both">音と声</option><option value="sound">音だけ</option><option value="ja">声だけ</option></select>
+      <label for="thBack">下がったと数える距離</label><input id="thBack" type="number" min="0.05" max="0.6" step="0.01" value="0.15">
+      <label for="thLean">かがんだと数える傾き（増えた角度°）</label><input id="thLean" type="number" min="5" max="40" value="15">
+      <label for="thWin">判定する時間（秒）</label><input id="thWin" type="number" min="0.8" max="3" step="0.1" value="1.5">
+    </div>
+    <p style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px">試す：<button type="button" class="tb" data-k="sig">合図</button><button type="button" class="tb" data-k="good">下がれた</button><button type="button" class="tb" data-k="duck">かがんだ</button><button type="button" class="tb" data-k="stay">下がれなかった</button></p>
+    <p class="hint">判定の基準は仮の値。数回やってみて、合わなければここで変える。「声」の合図は端末の読み上げの遅れ（0.1〜0.3秒）が反応時間に入る。</p>
+  </div>
+  <div>
+    <h2>記録</h2>
+    <div class="week"><div><b id="wkN">0</b><span>今週の回数</span></div><div><b id="wkPct">—</b><span>今週の下がれた割合</span></div></div>
+    <ul id="log"></ul>
+    <p class="hint">記録（数字だけ）はこの端末のブラウザに残る。動画は保存しない。</p>
+  </div>
+</div></section>
+
+<footer class="band"><div class="wrap">骨格推定で「腰の位置（下がったか）」と「肩と腰を結ぶ線の傾き（かがんだか）」を測る。剣先の当たり方は測れない。真横から撮らないと、傾きも下がった距離も正しく測れない。</div></footer>
+
+<script type="module">
+import { reactMetrics, judgeReaction, inGarde, REACT_TH } from './analysis.js';
+import { getLandmarker, detect, drawPose, fullBody, VIDEO_SIZE } from './pose.js';
+const $ = id => document.getElementById(id);
+
+/* settings */
+const F = ['n', 'minW', 'maxW', 'sig', 'fb', 'thBack', 'thLean', 'thWin', 'hand', 'facing'];
+try { const s = JSON.parse(localStorage.getItem('rg-set') || '{}'); F.forEach(f => { if (s[f] !== undefined) $(f).value = s[f]; }); } catch (e) {}
+const saveSet = () => { const s = {}; F.forEach(f => { s[f] = $(f).value; }); try { localStorage.setItem('rg-set', JSON.stringify(s)); } catch (e) {} };
+F.forEach(f => $(f).addEventListener('change', () => { saveSet(); if (!run) showStatus(); }));
+const num = (id, lo, hi, d) => { const v = parseFloat($(id).value); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+const th = () => ({ ...REACT_TH, back: num('thBack', .05, .6, .15), leanUp: num('thLean', 5, 40, 15), win: num('thWin', .8, 3, 1.5) });
+
+/* sound and voice */
+let actx = null;
+function unlockAudio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) {} }
+function beep(freqs, len = .09, gap = .03, vol = .5, type = 'triangle') {
+  try { unlockAudio(); let t = actx.currentTime + .01;
+    for (const f of freqs) { const o = actx.createOscillator(), g = actx.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + len); o.connect(g).connect(actx.destination); o.start(t); o.stop(t + len + .02); t += len + gap; } } catch (e) {}
+}
+// signal: sharp high "pi-pi"; good: bright rising chime; duck: low buzzer; stay: two middle beeps
+const SND = { sig: () => beep([2093, 2093], .07, .04, .6, 'square'), good: () => beep([1047, 1319, 1568, 2093], .12, 0, .45, 'sine'), duck: () => beep([196, 147], .22, .06, .55, 'sawtooth'), stay: () => beep([660, 660], .12, .08, .45, 'triangle') };
+const JA = { sig: 'いくよ', good: ['いいね！せなか まっすぐ', 'ナイス！', 'できた！'], duck: ['せなか まっすぐ', 'かがまない'], stay: ['うしろに さがる', 'さがって'] };
+const FLASH = { good: ['せなか まっすぐ！', '#1fa34a'], duck: ['かがんだ', '#d7263d'], stay: ['さがって', '#c77700'], sig: ['いくよ！', '#2b2f36'] };
+let jaVoice = null; function pickJa() { const v = speechSynthesis?.getVoices?.() || []; jaVoice = v.find(x => /^ja/i.test(x.lang)) || null; }
+if ('speechSynthesis' in window) { pickJa(); speechSynthesis.addEventListener?.('voiceschanged', pickJa); }
+function sayJa(t) {
+  if (!('speechSynthesis' in window)) return;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); if (jaVoice) u.voice = jaVoice; u.lang = jaVoice?.lang || 'ja-JP'; u.rate = 1.1; speechSynthesis.speak(u); } catch (e) {}
+}
+const pickOne = a => Array.isArray(a) ? a[Math.floor(Math.random() * a.length)] : a;
+let flashT = 0;
+function flash(kind) { const el = $('flash'), [t, c] = FLASH[kind]; el.textContent = t; el.style.background = c; el.hidden = false; clearTimeout(flashT); flashT = setTimeout(() => { el.hidden = true; }, 1300); }
+function signal() { const m = $('sig').value; if (m !== 'voice') SND.sig(); if (m !== 'sound') sayJa(JA.sig); }
+function feedback(kind) { const m = $('fb').value; if (m !== 'ja') SND[kind](); if (m !== 'sound') setTimeout(() => sayJa(pickOne(JA[kind])), m === 'both' ? 450 : 0); flash(kind); }
+document.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => { unlockAudio(); const k = b.dataset.k; if (k === 'sig') { signal(); flash('sig'); } else feedback(k); }));
+
+/* camera + pose */
+const cvid = $('cv'), cov = $('cov'); let stream = null, camLive = false;
+const cmsg = t => { $('cmsg').textContent = t; };
+async function openStream(deviceId) {
+  stream?.getTracks().forEach(t => t.stop());
+  const video = deviceId ? { deviceId: { exact: deviceId }, ...VIDEO_SIZE } : { facingMode: $('facing').value, ...VIDEO_SIZE };
+  stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
+  cvid.srcObject = stream; await cvid.play();
+  try { const cur = stream.getVideoTracks()[0]?.getSettings?.().deviceId, list = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'), sel = $('camdev');
+    sel.textContent = ''; list.forEach((d, i) => { const o = document.createElement('option'); o.value = d.deviceId; o.textContent = d.label || ('カメラ' + (i + 1)); o.selected = d.deviceId === cur; sel.append(o); }); sel.hidden = list.length < 2; } catch (e) {}
+}
+$('camOn').addEventListener('change', async e => {
+  if (!e.target.checked) { if (run) finish(false); stopCam(); return; }
+  cmsg('骨格推定モデルを読み込み中…（初回のみ、約15MB）');
+  try { await getLandmarker(); await openStream(); }
+  catch (err) { cmsg('カメラかモデルを使えない：' + (err.message || err.name)); e.target.checked = false; stream = null; return; }
+  $('view').hidden = false; camLive = true; $('go').disabled = false;
+  cmsg('全身が映ったら「スタート」。引きが足りないときは、カメラの一覧から「超広角」を選ぶか、離れて置く。');
+  requestAnimationFrame(camLoop);
+});
+$('facing').addEventListener('change', async () => { if (!stream) return; try { await openStream(); } catch (err) { cmsg('カメラを開き直せない：' + (err.message || err.name)); } });
+$('camdev').addEventListener('change', async e => { if (!stream) return; try { await openStream(e.target.value); } catch (err) { cmsg('そのカメラは使えない：' + (err.message || err.name)); } });
+function stopCam() { camLive = false; stream?.getTracks().forEach(t => t.stop()); stream = null; cvid.srcObject = null; $('view').hidden = true; $('go').disabled = true; }
+
+// facing direction from where the toes point (toe ahead of heel), learned while the whole body is visible
+const dirH = []; let backEdge = .5;
+const dirNow = () => dirH.reduce((a, b) => a + b, 0) >= 0 ? 1 : -1;
+function track(lm) {
+  if (!lm) return;
+  const v = i => (lm[i].visibility ?? 0) >= 0.4, toe = (v(31) && v(29) ? lm[31].x - lm[29].x : 0) + (v(32) && v(30) ? lm[32].x - lm[30].x : 0);
+  if (fullBody(lm) && v(29) && v(30) && v(31) && v(32) && Math.abs(toe) > 0.005) { dirH.push(Math.sign(toe)); if (dirH.length > 90) dirH.shift(); }
+  const xs = lm.filter(p => (p.visibility ?? 1) >= 0.5).map(p => p.x); if (xs.length < 6) return;
+  backEdge = dirNow() > 0 ? Math.min(...xs) : 1 - Math.max(...xs); // room left behind the fencer (0 = at the edge)
+}
+
+/* game */
+let run = false, state = 'off', buf = [], gardeSince = 0, outSince = 0, sigAt = 0, sigT = 0, nextAt = 0, trials = [];
+function showStatus() {
+  const n = num('n', 3, 30, 10), g = trials.filter(t => t.kind === 'good').length, d = trials.filter(t => t.kind === 'duck').length;
+  const rs = trials.filter(t => t.kind === 'good' && Number.isFinite(t.react)).map(t => t.react).sort((a, b) => a - b);
+  $('nTry').textContent = `${Math.min(trials.length + (run ? 1 : 0), n)}/${n}`; $('nGood').textContent = g; $('nDuck').textContent = d;
+  $('nReact').textContent = rs.length ? rs[rs.length >> 1].toFixed(2) : '—';
+}
+const big = (t, c = '#fff') => { $('big').textContent = t; $('big').style.color = c; };
+const sub = t => { $('sub').textContent = t; };
+function camLoop(nowMs) {
+  if (!camLive) return;
+  if (cvid.readyState >= 2) {
+    const lm = detect(cvid, nowMs), now = nowMs / 1000;
+    drawPose(cov, cvid, lm, { hand: $('hand').value }); track(lm);
+    const m = reactMetrics(lm, { dir: dirNow(), W: cvid.videoWidth, H: cvid.videoHeight }), T = th(), ok = fullBody(lm);
+    $('cstat').textContent = !ok ? '全身が映っていない' : m ? `上体 ${Math.round(m.lean)}°・前膝 ${Math.round(m.fk)}°` : '';
+    $('cstat').style.color = ok ? '#3ddc7a' : '#ffb3bb';
+    if (run) step(now, m, ok, T);
+  }
+  requestAnimationFrame(camLoop);
+}
+function step(now, m, ok, T) {
+  buf.push({ t: now, m }); while (buf.length && buf[0].t < now - 4) buf.shift();
+  const garde = ok && inGarde(m, T);
+  if (state === 'pause') { if (now >= nextAt) { state = 'ready'; gardeSince = 0; } return; }
+  if (state === 'ready') {
+    if (!ok) { big('うつってない', '#ffb3bb'); sub('カメラに全身が入る場所に立つ。'); gardeSince = 0; return; }
+    if (backEdge < 0.12) { big('まえに もどって', '#ffd27a'); sub('後ろに下がれる場所をあける。'); gardeSince = 0; return; }
+    if (!garde) { big('かまえて'); sub('ひざを曲げて構えると始まる。'); gardeSince = 0; return; }
+    gardeSince = gardeSince || now;
+    if (now - gardeSince > 0.8) { state = 'armed'; sigAt = now + num('minW', .8, 6, 1.5) + Math.random() * Math.max(0, num('maxW', 1, 8, 4) - num('minW', .8, 6, 1.5)); outSince = 0; big('…'); sub('合図が鳴ったら、背中まっすぐで1歩下がる。'); }
+    return;
+  }
+  if (state === 'armed') {
+    // stood up or left the picture before the signal: wait for the guard again (not counted)
+    if (!garde) { outSince = outSince || now; if (now - outSince > 0.3) { state = 'ready'; gardeSince = 0; } return; }
+    outSince = 0;
+    if (now >= sigAt) { signal(); sigT = now; state = 'judge'; big('いくよ！', '#7ab8ff'); sub(''); }
+    return;
+  }
+  if (state === 'judge' && now >= sigT + T.win + 0.1) {
+    const j = judgeReaction(buf, sigT, T);
+    if (!j.seen) { big('みえなかった', '#ffb3bb'); sub('体がカメラから外れた。もう1回。'); }
+    else {
+      trials.push(j); feedback(j.kind);
+      big({ good: 'できた！', duck: 'かがんだ', stay: 'さがって' }[j.kind], { good: '#5fe08e', duck: '#ff7a88', stay: '#ffd27a' }[j.kind]);
+      sub({ good: `下がった：${j.back.toFixed(2)}・反応 ${Number.isFinite(j.react) ? j.react.toFixed(2) + '秒' : '—'}`, duck: `上体が ${Math.round(j.leanBase)}° → ${Math.round(j.leanMax)}° に倒れた`, stay: `下がった距離 ${Math.max(0, j.back).toFixed(2)}（${T.back}以上で「下がれた」）` }[j.kind]);
+    }
+    showStatus();
+    if (trials.length >= num('n', 3, 30, 10)) { setTimeout(() => finish(true), 1500); state = 'done'; return; }
+    state = 'pause'; nextAt = now + 2.2;
+  }
+}
+let wl = null; async function wake() { try { wl = await navigator.wakeLock?.request('screen'); } catch (e) {} }
+function start() {
+  if (!camLive) { cmsg('先にカメラをオンにする。'); return; }
+  unlockAudio(); if ('speechSynthesis' in window) { try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) {} }
+  wake(); run = true; trials = []; buf = []; state = 'ready'; gardeSince = 0;
+  $('go').textContent = 'ストップ'; $('go').classList.add('stop'); $('res').hidden = true; showStatus();
+}
+function finish(done) {
+  run = false; state = 'off'; try { wl?.release(); } catch (e) {}
+  $('go').textContent = 'スタート'; $('go').classList.remove('stop');
+  if (!trials.length) { big('じゅんび'); sub('構えて「スタート」。'); showStatus(); return; }
+  const n = trials.length, g = trials.filter(t => t.kind === 'good').length, d = trials.filter(t => t.kind === 'duck').length, s = n - g - d;
+  const rs = trials.filter(t => t.kind === 'good' && Number.isFinite(t.react)).map(t => t.react).sort((a, b) => a - b), react = rs.length ? rs[rs.length >> 1] : null;
+  let best = null; try { const b = localStorage.getItem('rg-best'); best = b === null ? null : +b; } catch (e) {}
+  const pct = Math.round(g / n * 100), isBest = done && n >= 5 && (best === null || pct > best);
+  if (isBest) try { localStorage.setItem('rg-best', pct); } catch (e) {}
+  big(`${g}/${n} できた`, '#5fe08e'); sub(isBest && best !== null ? 'ベスト こうしん！' : best !== null ? `これまでのベスト：${best}%` : '');
+  if ($('fb').value !== 'sound') setTimeout(() => sayJa(`${n}かいのうち ${g}かい できた${isBest && best !== null ? '。ベスト こうしん' : ''}`), 600); else if (isBest) setTimeout(() => SND.good(), 600);
+  showTable(); saveLog({ at: Date.now(), n, good: g, duck: d, stay: s, react, done });
+  showStatus();
+}
+$('go').addEventListener('click', () => { if (run) finish(false); else start(); });
+
+function showTable() {
+  const k = { good: ['下がれた', 'good'], duck: ['かがんだ', 'duck'], stay: ['下がれなかった', 'stay'] };
+  $('rtab').innerHTML = '<tr><th>回</th><th>結果</th><th>下がった距離</th><th>反応</th><th>上体の傾き</th></tr>' + trials.map((t, i) =>
+    `<tr><td>${i + 1}</td><td class="${k[t.kind][1]}">${k[t.kind][0]}</td><td>${Math.max(0, t.back).toFixed(2)}</td><td>${Number.isFinite(t.react) ? t.react.toFixed(2) + '秒' : '—'}</td><td>${Math.round(t.leanBase)}° → ${Math.round(t.leanMax)}°</td></tr>`).join('');
+  $('res').hidden = false;
+}
+
+/* log */
+let rows = []; try { rows = JSON.parse(localStorage.getItem('rg-log') || '[]'); } catch (e) {}
+function drawLog() {
+  const wk = Date.now() - 7 * 864e5, w = rows.filter(r => r.at >= wk), tn = w.reduce((a, r) => a + r.n, 0), tg = w.reduce((a, r) => a + r.good, 0);
+  $('wkN').textContent = w.length; $('wkPct').textContent = tn ? Math.round(tg / tn * 100) + '%' : '—';
+  $('log').innerHTML = rows.slice(0, 30).map(r => { const d = new Date(r.at);
+    return `<li><span>${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}</span><span><span class="good">下がれた ${r.good}</span>・<span class="duck">かがんだ ${r.duck}</span>・<span class="stay">下がれず ${r.stay}</span> / ${r.n}回${r.react ? `・反応 ${r.react.toFixed(2)}秒` : ''}</span></li>`; }).join('') || '<li>まだ記録がない</li>';
+}
+function saveLog(r) { rows.unshift(r); rows = rows.slice(0, 300); try { localStorage.setItem('rg-log', JSON.stringify(rows)); } catch (e) {} drawLog(); }
+drawLog(); showStatus();
+</script>
+</body>
+</html>

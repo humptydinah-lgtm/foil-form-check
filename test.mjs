@@ -1,6 +1,6 @@
 // Synthetic check of analysis.js: a side-view stick fencer facing right.
 // Run: node test.mjs
-import { analyze, analyzeDrill, angle } from './analysis.js';
+import { analyze, analyzeDrill, angle, reactMetrics, inGarde, judgeReaction } from './analysis.js';
 import assert from 'node:assert/strict';
 
 const Lseg = 0.12; // thigh = shin length in normalized units
@@ -54,4 +54,33 @@ const d = analyzeDrill(s2, [{ t: 1, id: 'marche', dx: .6 }, { t: 2.5, id: 'retra
 console.log('drill', d.cmds.map(c => ({ id: c.id, react: +c.react.toFixed(2), dirOk: c.dirOk, still: c.still })));
 assert.equal(d.cmds[0].dirOk, true); assert.equal(d.cmds[1].dirOk, true); assert.equal(d.cmds[2].still, true);
 assert.ok(d.cmds[0].react > 0.2 && d.cmds[0].react < 0.5, 'reaction near 0.3s');
+
+// reaction game: signal at 1.0s. good = step back with the upper body upright, duck = bend forward, stay = no step
+function rpose({ F, B, h, lean }) {
+  const lm = pose({ F, B, h, arm: 0 }), hip = lm[23], a = lean * Math.PI / 180;
+  const sh = { x: hip.x + Math.sin(a) * 0.15, y: hip.y - Math.cos(a) * 0.15, visibility: 1 };
+  lm[11] = sh; lm[12] = { ...sh };
+  return lm;
+}
+function rseries(K) {
+  const out = [];
+  for (let t = 0; t <= 3; t += 1 / 30) {
+    let i = 1; while (K[i][0] < t) i++;
+    const a = K[i - 1], b = K[i], u = (t - a[0]) / (b[0] - a[0] || 1), l = (x, y) => x + (y - x) * u;
+    out.push({ t, m: reactMetrics(rpose({ F: l(a[1], b[1]), B: l(a[2], b[2]), h: .2, lean: l(a[3], b[3]) }), { dir: 1 }) });
+  }
+  return out;
+}
+// [time, F, B, lean]
+const good = rseries([[0, .55, .45, 5], [1.3, .55, .45, 5], [1.5, .55, .37, 5], [1.7, .47, .37, 6], [3, .47, .37, 5]]);
+const duck = rseries([[0, .55, .45, 5], [1.3, .55, .45, 5], [1.6, .55, .45, 40], [3, .55, .45, 40]]);
+const stay = rseries([[0, .55, .45, 5], [3, .55, .45, 5]]);
+const duckBack = rseries([[0, .55, .45, 5], [1.3, .55, .45, 5], [1.7, .47, .37, 32], [3, .47, .37, 32]]);
+assert.ok(inGarde(good[0].m), 'start pose counts as en garde');
+const jg = judgeReaction(good, 1), jd = judgeReaction(duck, 1), js = judgeReaction(stay, 1), jdb = judgeReaction(duckBack, 1);
+console.log('react', [jg, jd, js, jdb].map(j => ({ kind: j.kind, back: +j.back.toFixed(2), react: +(j.react || 0).toFixed(2), lean: Math.round(j.leanMax) })));
+assert.equal(jg.kind, 'good'); assert.ok(jg.react > 0.2 && jg.react < 0.6, 'reaction near 0.4s');
+assert.equal(jd.kind, 'duck'); assert.equal(js.kind, 'stay');
+assert.equal(jdb.kind, 'duck', 'stepping back while bending forward still counts as ducking');
+assert.equal(judgeReaction(good.map(f => ({ ...f, m: f.t > 1 ? null : f.m })), 1).seen, false, 'not seen after the signal');
 console.log('ok');
