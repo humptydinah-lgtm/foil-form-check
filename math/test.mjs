@@ -7,6 +7,7 @@ const R = n => [...Array(n).keys()], S = l => l.reduce((a, b) => a + b, 0);
 const product = (n, vals) => n ? product(n - 1, vals).flatMap(p => vals.map(v => [...p, v])) : [[]];
 const permute = l => l.length ? l.flatMap((x, i) => permute(l.filter((_, j) => j !== i)).map(p => [x, ...p])) : [[]];
 const det = m => m.length === 1 ? m[0][0] : S(m[0].map((v, c) => (c % 2 ? -v : v) * det(m.slice(1).map(r => r.filter((_, j) => j !== c)))));
+const tpls = {}; // 文章題でまだ出ていない型
 const n0 = p => +p.ans[0], uniq = (sols, ans) => { assert.equal(sols.length, 1); assert.deepEqual(sols[0].map(String), ans); };
 
 const V = {
@@ -38,7 +39,13 @@ const V = {
     assert(eqs.length); uniq(product(names.length, R(120)).filter(ev), p.ans);
   },
   symSum: (p, { cf, sums }) => { const n = cf[0].length, cap = R(n).map(k => Math.min(...cf.map((c, i) => c[k] ? Math.floor(sums[i] / c[k]) : 999))), s = []; const go = v => { if (v.length === n) { if (cf.every((c, i) => S(c.map((x, k) => x * v[k])) === sums[i])) s.push(v); return; } for (let x = 1; x <= cap[v.length]; x++) go([...v, x]); }; go([]); uniq(s, p.ans); },
-  guess: (p, d) => uniq(R(200).filter(d.eq).map(x => [x]), p.ans),
+  guess: (p, d) => { uniq(R(2000).filter(d.eq).map(x => [x]), p.ans); (tpls[p.type + p.lv] ||= new Set(R(d.of))).delete(d.tpl); },
+  mulEase: (p, d) => { const l = p.board.cells.filter(c => c.v).map(c => c.v).join(' '), g = l.replace(/^[^＝]*＝ ?/, '').split('＝')[0].match(/\d+/g).map(Number), m = d.f.reduce((a, b) => a * b); assert.equal(+p.ans[1], m); assert.equal(g.length === 1 ? g[0] * p.ans[0] : g[0] * g[1] + (l.includes('−') ? -1 : 1) * p.ans[0], m); },
+  mulTable: (p, { clue, n }) => { const sols = [], ok = h => { for (let a = 0; a < Math.min(n, h.length); a++) for (let b = n; b < h.length; b++) { const c = clue[2 * n + a * n + b - n]; if (c !== null && c !== h[a] * h[b]) return false; } return true; }; const go = h => { if (sols.length > 1) return; const k = h.length; if (k === 2 * n) { const f = [...h]; for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) f.push(h[a] * h[n + b]); sols.push(f.filter((_, i) => clue[i] === null)); return; } for (let v = 2; v < 10; v++) if ((clue[k] === null || clue[k] === v) && !h.slice(k < n ? 0 : n).includes(v) && ok([...h, v])) go([...h, v]); }; go([]); uniq(sols, p.ans); },
+  mulPair: (p, d) => uniq(d.n === 2 ? R(200).flatMap(x => R(200).filter(y => d.eq(x, y)).map(y => [x, y])) : product(3, R(40)).filter(v => d.eq(...v)), p.ans),
+  divide: (p, d) => { if (d.form) { const [N, a, b] = d.form; assert.equal(N / a, b); assert.equal(p.sol, `${N} ÷ ${a} ＝ ${b}`); const e = p.board.cells.map(c => c.v ?? p.ans[c.b]).join(' ').replace(/\s+/g, ' '); assert.equal(e, p.sol); } else if (d.back) { assert.equal(Math.floor(p.ans[0] / d.back[0]), d.back[1]); assert.equal(p.ans[0] % d.back[0], d.back[2]); } else assert.deepEqual(p.ans, [String(Math.floor(d.N / d.a)), String(d.N % d.a)]); },
+  remain: (p, d) => uniq(R(d.hi + 1).filter(x => x >= d.lo && d.ms.every((m, i) => x % m === d.rs[i])).map(x => [x]), p.ans),
+  ops4: (p, { es }) => { let i = 0; for (const { a, T } of es) { const s = product(a.length - 1, ['+', '−', '×', '÷']).filter(o => Math.abs(Function('return ' + a.map((x, j) => (j ? { '+': '+', '−': '-', '×': '*', '÷': '/' }[o[j - 1]] : '') + x).join(''))() - T) < 1e-9); uniq(s, p.ans.slice(i, i += a.length - 1)); } },
   length: (p, d) => { assert.equal(p.ans.length === 2 ? p.ans[0] * 100 + +p.ans[1] : n0(p), d.v); assert(d.v > 0); if (p.lv === 2) assert.equal(d.v, S([...p.q.matchAll(/(\d+)m(\d+)?/g)].slice(0, 2).map(m => m[1] * 100 + +(m[2] || 0)))); },
   longer: (p, { T }) => { const val = s => { const u = x => { const m = x.match(/^(?:(\d+)m)?(?:(\d+)cm)?$/); return (m[1] || 0) * 100 + +(m[2] || 0); }; const [a, b] = s.split(/[＋−]/); return u(a) + (b ? (s.includes('＋') ? 1 : -1) * u(b) : 0); }; assert.deepEqual(p.ans, p.board.cells.filter(c => val(c.v) > T).map(c => c.t)); },
   cancel: (p, d) => { assert.equal(n0(p), S(d.e)); const s = p.board.cells.filter(c => c.v && c.v !== '＝').map(c => c.v).join(''); let sg = 1, t = 0, g = 1; for (const m of s.matchAll(/\d+|[＋−（）]/g)) { const x = m[0]; if (x === '（') { g = sg; sg = 1; } else if (x === '）') { g = 1; } else if (x === '＋') sg = 1; else if (x === '−') sg = -1; else { t += g * sg * x; sg = 1; } } assert.equal(t, n0(p)); },
@@ -52,7 +59,7 @@ const V = {
   taxi: (p, { e, last }) => { const go = i => i === last ? 1 : S(e.filter(x => x[0] === i).map(x => go(x[1]))); assert.equal(n0(p), go(0)); },
   arrange: p => { const ds = [...p.q.matchAll(/\[(\d)\]/g)].map(m => m[1]), k = p.lv === 1 ? 2 : 3, l = R(1000).filter(x => x >= 10 ** (k - 1) && x < 10 ** k && new Set(String(x)).size === k && [...String(x)].every(c => ds.includes(c))); let m; if (p.lv === 1) assert.equal(n0(p), l.filter(x => x > +p.q.match(/(\d+)より/)[1]).length); else if ((m = p.q.match(/から(\d+)ばん/))) assert.equal(n0(p), l[m[1] - 1]); else { const T = +p.q.match(/(\d+)にいちばん/)[1], b = l.map(x => Math.abs(x - T)), lo = Math.min(...b); assert.equal(b.filter(x => x === lo).length, 1); assert.equal(n0(p), l[b.indexOf(lo)]); } },
 };
-V.honeySkip = V.honey;
+V.honeySkip = V.honey; V.storyAdd = V.storyMul = V.storyLine = V.guess;
 
 const only = process.argv[3]?.split(','); let total = 0; const weak = [];
 for (const { id } of CHAPTERS.flatMap(c => c.types)) {
@@ -75,4 +82,5 @@ for (const { id } of CHAPTERS.flatMap(c => c.types)) {
   }
   console.log(`ok ${id} (最遅生成 ${slow}ms, 検証 ${Date.now() - t0}ms)`);
 }
+if (N >= 200) for (const [k, s] of Object.entries(tpls)) assert.equal(s.size, 0, `${k}: 出ていない型 ${[...s]}`);
 console.log(`${total}問すべて合格`); if (weak.length) console.log('重複が多い:', weak.join(' / '));
