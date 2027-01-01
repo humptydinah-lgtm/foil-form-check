@@ -621,6 +621,242 @@ const storyLine = story([[
   R => { const n = R.int(15, 60); return [`1から${n}までの{数|かず}を、じゅんに{紙|かみ}に{書|か}く。{数字|すうじ}はぜんぶで{何|なん}こ{書|か}く？（12は「1」と「2」で2こ）`, 'こ', 9 + 2 * (n - 9), '1けたの{数|かず}と2けたの{数|かず}にわけよう。', `1けたは9こ。2けたは10から${n}まで${n - 9}こあるよ。`, `9 ＋ 2 × ${n - 9} ＝ ${9 + 2 * (n - 9)}`, x => Array.from({ length: n }, (_, i) => String(i + 1)).join('').length === x]; },
 ]]);
 
+// ---- 図と分数の部品 ----
+const gcd = (a, b) => b ? gcd(b, a % b) : a;
+const r1 = v => Math.round(v * 10) / 10;
+const poly = (pts, f) => { const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x = Math.min(...xs), y = Math.min(...ys); return { s: 'poly', f, pts: pts.map(p => p.map(r1)), x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }; };
+const rect = (x, y, w, h, f) => poly([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], f);
+const seg = (x1, y1, x2, y2, c = '') => ({ s: 'seg', c, x1: r1(x1), y1: r1(y1), x2: r1(x2), y2: r1(y2), x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1) });
+const label = (v, x, y, w = 56) => ({ s: 'txt', v: String(v), x: x - w / 2, y: y - 17, w, h: 34 });
+const shift = (cells, dx, dy) => cells.map(c => ({ ...c, x: c.x + dx, y: c.y + dy, ...(c.pts ? { pts: c.pts.map(p => [r1(p[0] + dx), r1(p[1] + dy)]) } : {}), ...(c.s === 'seg' ? { x1: r1(c.x1 + dx), x2: r1(c.x2 + dx), y1: r1(c.y1 + dy), y2: r1(c.y2 + dy) } : {}) }));
+// 図の左上を0にそろえ、下に答えのマスを置く
+const figure = (cells, toks) => { const x0 = Math.min(...cells.map(c => c.x)), y0 = Math.min(...cells.map(c => c.y)), f = fit(shift(cells, -x0, -y0)), a = fit(line(toks, f.h + 18)), dx = Math.max(0, (f.w - a.w) / 2), ex = Math.max(0, (a.w - f.w) / 2); return fit([...shift(f.cells, ex, 0), ...shift(a.cells, dx, 0)]); };
+const fr = (a, b) => `<span class="fr"><i>${a}</i><i>${b}</i></span>`;
+// 分数の式。'3/4'=分数、[分子,分母]=マスつきの分数({b,d}か数字)、そのほかは文字
+const fline = (toks, x = 0, y = 0) => toks.flatMap(k => {
+  if (Array.isArray(k)) {
+    const w = Math.max(...k.map(v => typeof v === 'object' ? width(v) : 40)), one = (v, yy) => typeof v === 'object' ? { s: 'box', ...v, x, y: yy, w, h: 46 } : { s: 'txt', v: String(v), x, y: yy, w, h: 46 };
+    const o = [one(k[0], y), seg(x - 2, y + 51, x + w + 2, y + 51), one(k[1], y + 56)]; x += w + 10; return o;
+  }
+  const isF = /^\d+\/\d+$/.test(k), w = isF ? 42 : width(k), o = { s: 'txt', v: k, x, y: y + (isF ? 6 : 25), w, h: isF ? 90 : 52 }; x += w + 8; return [o];
+});
+
+// ---- 16 分数 ----
+const fracRead = (R, lv) => until(() => {
+  let parts = [], k, n;
+  if (lv === 1) {
+    n = R.int(3, 8); k = R.int(1, n - 1);
+    if (R.int(0, 1)) parts = range(n).map(i => [[i * 200 / n, 10], [(i + 1) * 200 / n, 10], [(i + 1) * 200 / n, 100], [i * 200 / n, 100]]);
+    else parts = range(n).map(i => [[100, 100], ...range(13).map(j => { const t = (i + j / 12) / n * 2 * Math.PI - Math.PI / 2; return [100 + 95 * Math.cos(t), 100 + 95 * Math.sin(t)]; })]);
+  } else if (lv === 2) {
+    const [w, h] = R.pick([[3, 2], [4, 2], [3, 3], [4, 3], [5, 2], [4, 4], [5, 3], [5, 4]]), u = 200 / w; n = w * h; k = R.int(2, n - 2);
+    parts = range(n).map(i => { const x = i % w * u, y = Math.floor(i / w) * 46; return [[x, y], [x + u, y], [x + u, y + 46], [x, y + 46]]; });
+  } else {
+    let rs = [[0, 0, 192, 192]]; const m = R.int(5, 7);
+    while (rs.length < m) { const i = R.int(0, rs.length - 1), [x, y, w, h] = rs[i]; if (w * h <= 192 * 192 / 16) continue; const v = w > h || (w === h && R.int(0, 1)); rs.splice(i, 1, ...(v ? [[x, y, w / 2, h], [x + w / 2, y, w / 2, h]] : [[x, y, w, h / 2], [x, y + h / 2, w, h / 2]])); }
+    if (new Set(rs.map(r => r[2] * r[3])).size < 2) return null;
+    parts = rs.map(([x, y, w, h]) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]); k = R.int(1, 3);
+  }
+  const on = new Set(lv === 1 ? range(k) : R.shuffle(range(parts.length)).slice(0, k));
+  const sz = parts.map(p => lv === 3 ? Math.round((p[1][0] - p[0][0]) * (p[2][1] - p[1][1]) / 2304) : 1), tot = sum(sz), got = sum(sz.filter((_, i) => on.has(i))), g = gcd(got, tot);
+  if (lv < 3 ? (lv === 1) !== (g === 1) : got === tot) return null;
+  const a = got / g, b = tot / g, cells = [...parts.map((p, i) => poly(p, on.has(i) ? 'sun' : 'card')), ...fline([[B(0, 2), B(1, 2)]], 225, 45)];
+  return { q: `{色|いろ}のところは、{全体|ぜんたい}の{何分|なんぶん}のいくつ？${lv === 1 ? '' : 'いちばんかんたんな{分数|ぶんすう}（できるだけ{小|ちい}さい{数|かず}）でこたえよう。'}`, kind: 'cells', board: fit(cells), ans: [String(a), String(b)],
+    hints: lv === 1 ? ['{下|した}の{数|かず}（{分母|ぶんぼ}）は、{全体|ぜんたい}をいくつにわけたか。{上|うえ}の{数|かず}（{分子|ぶんし}）は、{色|いろ}のところがいくつか。', `{全体|ぜんたい}は${n}つにわかれているよ。`] : lv === 2 ? ['{色|いろ}のマスと{全体|ぜんたい}のマスをかぞえてから、{両方|りょうほう}をおなじ{数|かず}でわろう。', `かぞえると ${fr(got, tot)}。{上|うえ}も{下|した}も${g}でわれるよ。`] : ['おなじ{大|おお}きさにわけなおして{考|かんが}えよう。いちばん{小|ちい}さい{四角|しかく}が{全体|ぜんたい}にいくつ{入|はい}る？', `{全体|ぜんたい}をおなじ{大|おお}きさの16こにわけると、{色|いろ}のところは${got}こぶん。`], sol: `${g > 1 ? `${fr(got, tot)} ＝ ` : ''}${fr(a, b)}`, data: {} };
+});
+const fracOf = (R, lv) => until(() => {
+  const n = R.int(2, lv === 1 ? 6 : 9), a = lv === 1 ? 1 : R.int(2, n - 1), u = R.int(2, 9), T = n * u, th = R.pick(['どんぐり', 'クッキー', 'ビー{玉|だま}', 'まつぼっくり']);
+  if (n <= a || gcd(a, n) > 1) return null;
+  if (lv < 3) return num(`${th}が${T}こある。その ${fr(a, n)} は{何|なん}こ？`, [B(0), 'こ'], [a * u], [`${fr(1, n)} は、${n}つにおなじようにわけた1つぶん。`, lv === 1 ? `${T}こを${n}つにわけよう。` : `${fr(1, n)} は ${T} ÷ ${n} ＝ ${u}こ。それが${a}つぶんだよ。`], lv === 1 ? `${T} ÷ ${n} ＝ ${u}` : `${u} × ${a} ＝ ${a * u}`, { ok: x => x * n === T * a });
+  const left = R.int(0, 1);
+  if (left) return num(`${th}の ${fr(a, n)} をあげたら、${(n - a) * u}このこった。はじめは{何|なん}こあった？`, [B(0), 'こ'], [T], [`のこりは、{全体|ぜんたい}の{何分|なんぶん}のいくつ？`, `のこりは ${fr(n - a, n)}。${n - a}つぶんが${(n - a) * u}こだから、1つぶんは${u}こ。`], `${u} × ${n} ＝ ${T}`, { ok: x => (x - (n - a) * u) * n === x * a });
+  return num(`ふくろの{中|なか}の${th}の ${fr(a, n)} は${a * u}こ。ふくろには{全部|ぜんぶ}で{何|なん}こある？`, [B(0), 'こ'], [T], [`${fr(a, n)} は、${n}つにわけたうちの${a}つぶん。まず1つぶんをもとめよう。`, `1つぶんは ${a * u} ÷ ${a} ＝ ${u}こ。`], `${u} × ${n} ＝ ${T}`, { ok: x => x * a === a * u * n });
+});
+const fracCalc = (R, lv) => until(() => {
+  const mk = (q, toks, ans, hints, sol) => ({ q, kind: 'cells', board: fit(fline(toks)), ans: [String(ans)], hints, sol, data: {} });
+  if (lv === 1) {
+    const n = R.int(4, 11), a = R.int(1, n - 1), b = R.int(1, n - 1), plus = R.int(0, 1), t = plus ? a + b : a - b; if (t < 1 || t > n) return null;
+    return mk('{上|うえ}の{数|かず}はいくつ？', [`${a}/${n}`, plus ? '＋' : '−', `${b}/${n}`, '＝', [B(0, 2), n]], t, ['{分母|ぶんぼ}がおなじときは、1つぶんの{大|おお}きさがおなじ。{分子|ぶんし}だけ{計算|けいさん}するよ。', `${fr(1, n)} が ${a}こと、${fr(1, n)} が ${b}こ。`], `${a} ${plus ? '＋' : '−'} ${b} ＝ ${t} なので ${fr(t, n)}${t === n ? ' ＝ 1' : ''}`);
+  }
+  if (lv === 2) {
+    if (R.int(0, 2) === 0) { const n = R.int(4, 12), a = R.int(1, n - 1); return mk('{上|うえ}の{数|かず}はいくつ？', ['1', '−', `${a}/${n}`, '＝', [B(0, 2), n]], n - a, ['1を{分数|ぶんすう}になおそう。', `1 ＝ ${fr(n, n)} だよ。`], `${fr(n, n)} − ${fr(a, n)} ＝ ${fr(n - a, n)}`); }
+    const n = R.int(2, 9), a = R.int(1, n - 1), k = R.int(2, 6), up = R.int(0, 1); if (gcd(a, n) > 1 || n * k > 48) return null;
+    return mk('おなじ{大|おお}きさの{分数|ぶんすう}にしよう。', [`${a}/${n}`, '＝', up ? [B(0, 2), n * k] : [a * k, B(0, 2)]], up ? a * k : n * k, ['{分母|ぶんぼ}と{分子|ぶんし}におなじ{数|かず}をかけても、{大|おお}きさはかわらないよ。', up ? `{分母|ぶんぼ}は ${n} → ${n * k} で${k}ばい。` : `{分子|ぶんし}は ${a} → ${a * k} で${k}ばい。`], `${fr(a, n)} ＝ ${fr(a * k, n * k)}`);
+  }
+  const n = R.int(2, 6), k = R.int(2, 4), m = n * k, a = R.int(1, n - 1), b = R.int(1, m - 1), plus = R.int(0, 1), t = plus ? a * k + b : a * k - b;
+  if (gcd(a, n) > 1 || gcd(b, m) > 1 || t < 1 || t > m) return null;
+  return mk('{分母|ぶんぼ}をそろえてから{計算|けいさん}しよう。', [`${a}/${n}`, plus ? '＋' : '−', `${b}/${m}`, '＝', [B(0, 2), m]], t, [`${fr(a, n)} の{分母|ぶんぼ}を${m}にしよう。`, `${fr(a, n)} ＝ ${fr(a * k, m)}。`], `${fr(a * k, m)} ${plus ? '＋' : '−'} ${fr(b, m)} ＝ ${fr(t, m)}`);
+});
+const fracBig = (R, lv) => until(() => {
+  const [tn, td] = lv < 3 ? [1, 2] : R.pick([[2, 3], [3, 4], [1, 3], [1, 4]]), all = new Map();
+  while (all.size < 6) { const b = lv === 1 ? R.int(3, 9) : R.int(5, 15), a = R.int(1, b - 1); if (gcd(a, b) > 1) continue; const d = a / b - tn / td; if (Math.abs(d) < 1e-9 || (lv > 1 && Math.abs(d) > .17)) continue; all.set(`${a}/${b}`, d); }
+  const l = [...all.keys()], ans = range(6).filter(i => all.get(l[i]) > 0); if (ans.length < 2 || ans.length > 4) return null;
+  const [a0, b0] = l[0].split('/').map(Number), u = b0 * tn;
+  return { q: `${fr(tn, td)} より{大|おお}きい{分数|ぶんすう}を、ぜんぶえらぼう。`, kind: 'toggle', mark: true, board: fit(l.map((v, i) => ({ s: 'box', x: i % 3 * 100, y: Math.floor(i / 3) * 100, w: 94, h: 94, v, t: i }))), ans,
+    hints: [lv < 3 ? '{分子|ぶんし}が{分母|ぶんぼ}の{半分|はんぶん}より{大|おお}きければ、2{分|ぶん}の1より{大|おお}きいよ。' : `{分母|ぶんぼ}を${td}つにわけた${tn > 1 ? `${tn}つぶん` : '1つぶん'}と、{分子|ぶんし}をくらべよう。`, `${fr(a0, b0)} は、${a0} × ${td} ＝ ${a0 * td} と ${tn === 1 ? `${b0}` : `${b0} × ${tn} ＝ ${u}`} をくらべると、${a0 * td > u ? '{大|おお}きい' : '{小|ちい}さい'}ことがわかる。`], sol: `{大|おお}きいのは ${ans.map(i => fr(...l[i].split('/'))).join('、')}`, data: { tn, td } };
+});
+
+// ---- 17 小数 ----
+const dec = (n, p = 1) => String(Number((n / 10 ** p).toFixed(p)));
+const dnum = (...a) => ({ ...num(...a), dec: true });
+const decRead = (R, lv) => {
+  if (lv === 1) { const a = R.int(1, 9), b = R.int(1, 9), c = a * 10 + b; return dnum(`1が${a}こ、0.1が${b}こ。あわせていくつ？`, [B(0, 4)], [dec(c)], ['0.1は、1を10こにわけた1つぶん。', `0.1が${b}こで0.${b}。`], `${a} ＋ 0.${b} ＝ ${dec(c)}`, { v: [[a, 100], [b, 10]] }); }
+  if (lv === 2) { const n = R.int(11, 98); if (R.int(0, 1)) return dnum(`0.1が${n}こでいくつ？`, [B(0, 4)], [dec(n)], ['0.1が10こで1。', `${n}こは、10こが${Math.floor(n / 10)}くみと${n % 10}こ。`], `${dec(n)}`, { v: [[n, 10]] }); return dnum(`${dec(n)}は、0.1を{何|なん}こあつめた{数|かず}？`, [B(0, 3), 'こ'], [n], ['1は、0.1が10こ。', `${Math.floor(n / 10)}は0.1が${Math.floor(n / 10) * 10}こ。`], `${n}こ`, { back: n }); }
+  const a = R.int(1, 8), b = R.int(11, 19), c = R.int(1, 19), n = a * 100 + b * 10 + c;
+  return dnum(`1が${a}こ、0.1が${b}こ、0.01が${c}こ。あわせていくつ？`, [B(0, 5)], [dec(n, 2)], ['0.1が10こで1、0.01が10こで0.1。', `0.1が${b}こで${dec(b)}。0.01が${c}こで${dec(c, 2)}。`], `${a} ＋ ${dec(b)} ＋ ${dec(c, 2)} ＝ ${dec(n, 2)}`, { v: [[a, 100], [b, 10], [c, 1]] });
+};
+const decLine = (R, lv) => until(() => {
+  // from, 目もり1つ分は 0.01 単位。数字は major 目もりごと
+  const [from, step, n, major] = lv === 1 ? [R.int(0, 8) * 100, 10, 20, 10] : lv === 2 ? R.pick([[R.int(0, 9) * 100, 20, 15, 5], [R.int(0, 9) * 100, 50, 12, 4], [R.int(0, 9) * 100, 25, 12, 4]]) : [R.int(1, 95) * 10, 1, 20, 10];
+  const k = R.int(1, n - 1); if (k % major === 0) return null;
+  const X = i => 25 + i * 400 / n, cells = [seg(0, 60, 450, 60), ...range(n + 1).map(i => seg(X(i), i % major ? 53 : 46, X(i), i % major ? 67 : 74)), ...range(n + 1).filter(i => i % major === 0).map(i => label(dec(from + i * step, 2), X(i), 92, 60)), { ...poly([[X(k), 44], [X(k) - 9, 20], [X(k) + 9, 20]], 'hot'), mark: 1 }];
+  const v = from + k * step, m0 = Math.floor(k / major);
+  return { q: 'やじるしがさしている{数|かず}は？', kind: 'cells', dec: true, board: figure(cells, [B(0, 5)]), ans: [dec(v, 2)], hints: ['{数字|すうじ}と{数字|すうじ}のあいだが、いくつにわかれているかかぞえよう。', `${dec(from, 2)}から${dec(from + major * step, 2)}までが${major}つにわかれている。1{目|め}もりは${dec(step, 2)}。`], sol: `${dec(from + m0 * major * step, 2)}から${k % major}{目|め}もりすすんで${dec(v, 2)}`, data: {} };
+});
+const decCalc = (R, lv) => until(() => {
+  if (lv < 3) {
+    const plus = R.int(0, 1), a = R.int(11, 89), b = R.int(3, 69), carry = plus ? a % 10 + b % 10 >= 10 : a % 10 < b % 10, t = plus ? a + b : a - b; if (t < 1 || carry !== (lv === 2) || b % 10 === 0) return null;
+    return dnum('{計算|けいさん}しよう。', [[`${dec(a)} ${plus ? '＋' : '−'} ${dec(b)} ＝`, B(0, 4)]], [dec(t)], ['{小数点|しょうすうてん}のいちをそろえて{考|かんが}えよう。0.1がいくつぶんかな？', `0.1が${a}こと${b}こ。${a} ${plus ? '＋' : '−'} ${b} を{計算|けいさん}しよう。`], `0.1が${t}こで${dec(t)}`, {});
+  }
+  const s = R.int(3, 9) * 10, a = R.int(11, s - 11), b = s - a, c = R.int(11, 79); if (a % 10 === 0 || c % 10 === 0) return null;
+  const minus = R.int(0, 1), [l, t, h] = minus ? [[c + 40, -a, -b], c + 40 - s, `${dec(a)}と${dec(b)}をまとめてひくと、ちょうど${s / 10}。`] : [[a, c, b], s + c, `${dec(a)} ＋ ${dec(b)} ＝ ${s / 10} になるよ。`]; if (t < 1) return null;
+  return dnum('じゅんばんをくふうして{計算|けいさん}しよう。', [[l.map((x, i) => i ? `${x < 0 ? '−' : '＋'} ${dec(Math.abs(x))}` : dec(x)).join(' ')], ['＝', B(0, 4)]], [dec(t)], ['あわせると、ちょうどの{数|かず}になる2つをさがそう。', h], minus ? `${dec(c + 40)} − ${s / 10} ＝ ${dec(t)}` : `${s / 10} ＋ ${dec(c)} ＝ ${dec(t)}`, {});
+});
+const LINES3 = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+const decMagic = (R, lv) => until(() => {
+  let m = [2, 7, 6, 9, 5, 1, 4, 3, 8]; range(R.int(0, 3)).forEach(() => { m = range(9).map(i => m[(2 - i % 3) * 3 + Math.floor(i / 3)]); }); if (R.int(0, 1)) m = range(9).map(i => m[Math.floor(i / 3) * 3 + 2 - i % 3]);
+  const k = R.int(1, lv), c = R.int(0, 12), v = m.map(x => x * k + c), S = sum(v.slice(0, 3)); if (v.every(x => x % 10 === 0)) return null;
+  const known = lv < 3, nv = known ? 9 : 10, rows = LINES3.map(l => range(nv).map(i => l.includes(i) ? 1 : i === 9 ? -1 : 0));
+  const clue = hide(R, v, cl => rank([...rows, ...cl.flatMap((x, i) => x === null ? [] : [range(nv).map(j => +(i === j))])]) === nv ? 1 : 2, lv === 1 ? 5 : 9), ans = v.filter((_, i) => clue[i] === null);
+  if (ans.length < [5, 6, 6][lv - 1]) return null;
+  let b = 0; const u = 82, mid = v[4];
+  return { q: `たて、よこ、ななめ、どの3つをたしても${known ? ` <b>${dec(S)}</b> ` : 'おなじ{数|かず}'}になるように、マスをうめよう。`, kind: 'cells', dec: true, board: fit(v.map((_, i) => ({ s: 'box', x: i % 3 * u, y: Math.floor(i / 3) * u, w: u - 4, h: u - 4, ...(clue[i] === null ? { b: b++, d: 4 } : { v: dec(clue[i]) }) }))), ans: ans.map(x => dec(x)),
+    hints: ['まん{中|なか}のマスは、いつも1{列|れつ}の{合計|ごうけい}を3つにわけた1つぶんになるよ。', known ? `まん{中|なか}は、3{回|かい}たすと${dec(S)}になる{数|かず}。` : clue[4] === null ? `まん{中|なか}をはさんでむかいあう2つをたすと、まん{中|なか}の2つぶん。ここでは${dec(2 * mid)}だよ。` : `まん{中|なか}が${dec(mid)}だから、1{列|れつ}の{合計|ごうけい}は${dec(S)}。`], sol: `まん{中|なか}は${dec(mid)}、1{列|れつ}の{合計|ごうけい}は${dec(S)}`, data: { v, clue, known, S } };
+});
+
+// ---- 18 図形をはかる ----
+// 図は実寸の比でかく。data.u = 1cm あたりの長さ
+const CM = [B(0, 3), 'cm'], CM2 = [B(0, 3), 'cm²'];
+const perim = (R, lv) => until(() => {
+  const W = R.int(5, 12), H = R.int(4, 10), u = Math.min(22, 250 / W), P = l => l.map(([x, y]) => [x * u, y * u]);
+  if (lv === 1) { const sq = R.int(0, 3) === 0, h = sq ? W : H; if (!sq && W === H) return null; return { q: `この${sq ? '{正方形|せいほうけい}' : '{長方形|ちょうほうけい}'}の、まわりの{長|なが}さは{何|なん}cm？`, kind: 'cells', board: figure([rect(0, 0, W * u, h * u, 'sun'), label(`${W}cm`, W * u / 2, h * u + 20, 70), ...(sq ? [] : [label(`${h}cm`, W * u + 38, h * u / 2, 66)])], CM), ans: [String(2 * (W + h))], hints: ['むかいあう{辺|へん}の{長|なが}さはおなじ。まわりには{辺|へん}が4つあるよ。', sq ? `{正方形|せいほうけい}の{辺|へん}は、4つとも${W}cm。` : `${W}cmが2つと、${h}cmが2つ。`], sol: sq ? `${W} × 4 ＝ ${4 * W}` : `${W} ＋ ${h} ＋ ${W} ＋ ${h} ＝ ${2 * (W + h)}`, data: { u } }; }
+  const a = R.int(2, W - 3), b = R.int(2, H - 2);
+  if (lv === 2) return { q: 'かどはぜんぶ{直角|ちょっかく}。この{形|かたち}の、まわりの{長|なが}さは{何|なん}cm？', kind: 'cells', board: figure([poly(P([[0, 0], [W - a, 0], [W - a, b], [W, b], [W, H], [0, H]]), 'sun'), label(`${W}cm`, W * u / 2, H * u + 20, 70), label(`${H}cm`, -38, H * u / 2, 66)], CM), ans: [String(2 * (W + H))], hints: ['{長|なが}さがわからない{辺|へん}を、{外|そと}がわへうごかしてみよう。', 'へこんだところの{辺|へん}をうごかすと、ちょうど{長方形|ちょうほうけい}のまわりになるよ。'], sol: `${W} ＋ ${H} ＋ ${W} ＋ ${H} ＝ ${2 * (W + H)}`, data: { u } };
+  const e = R.int(2, W - 4), x = R.int(1, W - e - 1), d = R.int(2, H - 2); if (W - e - x < 1) return null;
+  return { q: 'かどはぜんぶ{直角|ちょっかく}。この{形|かたち}の、まわりの{長|なが}さは{何|なん}cm？', kind: 'cells', board: figure([poly(P([[0, 0], [x, 0], [x, d], [x + e, d], [x + e, 0], [W, 0], [W, H], [0, H]]), 'sun'), label(`${W}cm`, W * u / 2, H * u + 20, 70), label(`${H}cm`, -38, H * u / 2, 66), seg((x + e) * u, d * u, W * u + 22, d * u, 'dash'), seg(W * u, 0, W * u + 22, 0, 'dash'), seg(W * u + 14, 2, W * u + 14, d * u - 2), label(`${d}cm`, W * u + 50, d * u / 2, 66)], CM), ans: [String(2 * (W + H + d))], hints: ['へこみのそこの{辺|へん}を{上|うえ}にうごかすと、{長方形|ちょうほうけい}になる。でも、あまる{辺|へん}があるよ。', `{長方形|ちょうほうけい}のまわりは${2 * (W + H)}cm。へこみのたての{辺|へん}${d}cmが2つのこっている。`], sol: `${2 * (W + H)} ＋ ${d} ＋ ${d} ＝ ${2 * (W + H + d)}`, data: { u } };
+});
+const grid = (w, h, u) => [...range(w + 1).map(i => seg(i * u, 0, i * u, h * u, 'thin')), ...range(h + 1).map(i => seg(0, i * u, w * u, i * u, 'thin'))];
+const shoelace = p => Math.abs(sum(p.map(([x, y], i) => { const [X, Y] = p[(i + 1) % p.length]; return x * Y - X * y; }))) / 2;
+const area = (R, lv) => until(() => {
+  if (lv === 1) {
+    const u = 46, w = 5, h = 4, cells = [], full = new Set([R.int(0, 19)]); const n = R.int(5, 9);
+    while (full.size < n) { const o = R.pick([...full]), q = R.pick(gridNb(w, h)[o]); full.add(q); }
+    const free = R.shuffle(range(20).filter(i => !full.has(i) && gridNb(w, h)[i].some(j => full.has(j)))).slice(0, R.pick([0, 2, 2, 4])); if (free.length % 2) return null;
+    full.forEach(i => cells.push(rect(i % w * u, Math.floor(i / w) * u, u, u, 'sun')));
+    free.forEach(i => { const x = i % w * u, y = Math.floor(i / w) * u, c = [[x, y], [x + u, y], [x + u, y + u], [x, y + u]]; c.splice(R.int(0, 3), 1); cells.push(poly(c, 'sun')); });
+    const t = n + free.length / 2;
+    return { q: '1マスは1cm²（1{辺|ぺん}が1cmの{正方形|せいほうけい}）。{色|いろ}のところの{広|ひろ}さは{何|なん}cm²？', kind: 'cells', board: figure([...cells, ...grid(w, h, u)], CM2), ans: [String(t)], hints: [free.length ? '{三角|さんかく}は、2つあわせると1マスになるよ。' : 'マスの{数|かず}をかぞえよう。', `まるごとのマスは${n}こ。${free.length ? `{三角|さんかく}は${free.length}こ。` : ''}`], sol: free.length ? `${n} ＋ ${free.length / 2} ＝ ${t}` : `${n}マスで${n}cm²`, data: { u } };
+  }
+  if (lv === 2) {
+    const W = R.int(5, 10), H = R.int(4, 8), a = R.int(2, W - 2), b = R.int(1, H - 2), u = Math.min(24, 240 / W), t = W * H - a * b;
+    return { q: 'かどはぜんぶ{直角|ちょっかく}。この{形|かたち}の{広|ひろ}さは{何|なん}cm²？', kind: 'cells', board: figure([poly([[0, 0], [W - a, 0], [W - a, b], [W, b], [W, H], [0, H]].map(p => p.map(v => v * u)), 'sun'), label(`${W}cm`, W * u / 2, H * u + 20, 70), label(`${H}cm`, -38, H * u / 2, 66), label(`${W - a}cm`, (W - a) * u / 2, -20, 66), label(`${H - b}cm`, W * u + 36, (b + H) * u / 2, 66)], CM2), ans: [String(t)], hints: ['{線|せん}を1{本|ぽん}ひいて、2つの{長方形|ちょうほうけい}にわけよう。{長方形|ちょうほうけい}の{広|ひろ}さは、たて×よこ。', `{下|した}の{長方形|ちょうほうけい}は ${H - b} × ${W} ＝ ${(H - b) * W}。{上|うえ}の{長方形|ちょうほうけい}は、よこ${W - a}cm、たて${b}cm。`], sol: `${(H - b) * W} ＋ ${b * (W - a)} ＝ ${t}`, data: { u } };
+  }
+  const u = 42, n = 6, k = R.int(3, 4), c = [R.int(20, 40) / 10, R.int(20, 40) / 10], p = range(k).map(() => [R.int(0, n), R.int(0, n)]).sort((a, b) => Math.atan2(a[1] - c[1], a[0] - c[0]) - Math.atan2(b[1] - c[1], b[0] - c[0]));
+  const cr = p.map((a, i) => { const b = p[(i + 1) % k], d = p[(i + 2) % k]; return (b[0] - a[0]) * (d[1] - b[1]) - (b[1] - a[1]) * (d[0] - b[0]); }), A = shoelace(p);
+  if (cr.some(x => x <= 0) || !Number.isInteger(A) || A < 5 || A > 24 || !p.some((a, i) => { const b = p[(i + 1) % k]; return a[0] !== b[0] && a[1] !== b[1]; })) return null;
+  const xs = p.map(q => q[0]), ys = p.map(q => q[1]), bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys); if (bw * bh === A) return null;
+  return { q: '1マスは1cm²。{色|いろ}の{形|かたち}の{広|ひろ}さは{何|なん}cm²？', kind: 'cells', board: figure([poly(p.map(q => [q[0] * u, q[1] * u]), 'sun'), ...grid(n, n, u)], CM2), ans: [String(A)], hints: ['{形|かたち}がちょうど{入|はい}る{長方形|ちょうほうけい}でかこんで、まわりのいらないところをひこう。', `かこむ{長方形|ちょうほうけい}は ${bh} × ${bw} ＝ ${bw * bh}cm²。まわりの{三角形|さんかくけい}は、{長方形|ちょうほうけい}の{半分|はんぶん}だよ。`], sol: `${bw * bh} − ${bw * bh - A} ＝ ${A}`, data: { u } };
+});
+const turn = (p, t) => p.map(([x, y]) => [x * Math.cos(t) - y * Math.sin(t), x * Math.sin(t) + y * Math.cos(t)]);
+const angle = (R, lv) => until(() => {
+  const rad = d => d * Math.PI / 180, tri = (A, B) => { const C = 180 - A - B, c = 250, b = c * Math.sin(rad(B)) / Math.sin(rad(C)); return [[0, 0], [c, 0], [b * Math.cos(rad(A)), -b * Math.sin(rad(A))]]; };
+  const scale = p => { const w = Math.max(...p.map(q => q[0])) - Math.min(...p.map(q => q[0])), h = Math.max(...p.map(q => q[1])) - Math.min(...p.map(q => q[1])), k = Math.min(300 / w, 230 / h); return p.map(q => q.map(v => v * k)); };
+  const tag = (p, i, s, deg) => { const n = p.length, a = p[(i + n - 1) % n], b = p[(i + 1) % n], v = p[i], un = q => { const d = Math.hypot(q[0] - v[0], q[1] - v[1]); return [(q[0] - v[0]) / d, (q[1] - v[1]) / d]; }, m = [un(a)[0] + un(b)[0], un(a)[1] + un(b)[1]], l = Math.hypot(...m), r = Math.min(70, 20 / Math.sin(rad(deg / 2)) + 8); return label(s, v[0] + m[0] / l * r, v[1] + m[1] / l * r, 46); };
+  const DEG = [B(0, 3), '°'], mk = (q, cells, ans, hints, sol, data) => ({ q, kind: 'cells', board: figure(cells, DEG), ans: [String(ans)], hints, sol, data });
+  const SUM = '{三角形|さんかくけい}の3つの{角|かく}をたすと、いつも180°。';
+  if (lv === 1) {
+    const A = R.int(7, 20) * 5, Bd = R.int(7, 20) * 5, C = 180 - A - Bd; if (C < 35) return null;
+    const p = scale(turn(tri(A, Bd), rad(R.pick([0, 0, 180, 20, -15]))));
+    return mk('「？」の{角度|かくど}は{何度|なんど}？', [poly(p, 'sun'), tag(p, 0, `${A}°`, A), tag(p, 1, `${Bd}°`, Bd), { ...tag(p, 2, '？', C), ask: 2 }], C, [SUM, `わかっている2つの{角|かく}で ${A} ＋ ${Bd} ＝ ${A + Bd}°。`], `180 − ${A + Bd} ＝ ${C}`, { i: 2 });
+  }
+  if (lv === 2) {
+    const b = R.int(8, 14) * 5, t = 180 - 2 * b, up = R.int(0, 1), p = scale(tri(b, b)), i = up ? 2 : 0; if (t < 35 || t === b) return null;
+    const tick = (a, c) => { const m = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], d = Math.hypot(c[0] - a[0], c[1] - a[1]), n = [-(c[1] - a[1]) / d * 9, (c[0] - a[0]) / d * 9]; return seg(m[0] - n[0], m[1] - n[1], m[0] + n[0], m[1] + n[1]); };
+    return mk('しるしのついた2つの{辺|へん}は、おなじ{長|なが}さ。「？」の{角度|かくど}は{何度|なんど}？', [poly(p, 'sun'), tick(p[0], p[2]), tick(p[1], p[2]), up ? tag(p, 0, `${b}°`, b) : tag(p, 2, `${t}°`, t), tag(p, i, '？', up ? t : b)], up ? t : b, [`{二等辺三角形|にとうへんさんかくけい}の、{下|した}の2つの{角|かく}はおなじ{大|おお}きさ。${SUM}`, up ? `{下|した}の{角|かく}は2つとも${b}°。あわせて${2 * b}°。` : `のこりの2つの{角|かく}で ${180 - t}°。おなじ{大|おお}きさだから{半分|はんぶん}ずつ。`], up ? `180 − ${2 * b} ＝ ${t}` : `${180 - t} ÷ 2 ＝ ${b}`, { i });
+  }
+  if (R.int(0, 1)) { // 外角
+    const A = R.int(7, 16) * 5, Bd = R.int(8, 24) * 5, C = 180 - A - Bd, ex = 180 - Bd; if (C < 35 || ex < 45) return null;
+    const p = scale(tri(A, Bd)).map(q => q.map(v => v * .8)), e = [p[1][0] + 75, 0], f = [p[2], p[1], e];
+    return mk('まっすぐな{線|せん}の{上|うえ}に{三角形|さんかくけい}がある。「？」の{角度|かくど}は{何度|なんど}？', [poly(p, 'sun'), seg(p[1][0], 0, e[0], 0), tag(p, 0, `${A}°`, A), tag(f, 1, `${ex}°`, ex), tag(p, 2, '？', C)], C, ['まっすぐな{線|せん}は180°。まず、{三角形|さんかくけい}の{右下|みぎした}の{角|かく}をもとめよう。', `{右下|みぎした}の{角|かく}は 180 − ${ex} ＝ ${Bd}°。`], `180 − ${A} − ${Bd} ＝ ${C}`, { i: 2 });
+  }
+  const p0 = range(4).map(i => { const t = rad(i * 90 + 225 + R.int(-25, 25)), r = R.int(80, 130); return [r * Math.cos(t), r * Math.sin(t)]; }), deg = (p, i) => { const a = p[(i + 3) % 4], v = p[i], b = p[(i + 1) % 4], d = Math.abs(Math.atan2(a[1] - v[1], a[0] - v[0]) - Math.atan2(b[1] - v[1], b[0] - v[0])) * 180 / Math.PI; return d > 180 ? 360 - d : d; };
+  // 角度が5°きざみになるように、3つの角から四角形を作り直す
+  const g = range(4).map(i => Math.round(deg(p0, i) / 5) * 5); g[3] = 360 - g[0] - g[1] - g[2]; if (g.some(x => x < 50 || x > 135)) return null;
+  const a = 200, b = R.int(110, 190), P = [0, 0], Q = [a, 0], S = [b * Math.cos(rad(g[0])), -b * Math.sin(rad(g[0]))], d1 = [-Math.cos(rad(g[1])), -Math.sin(rad(g[1]))], th = rad(-g[0] + 180 - g[3]), d2 = [Math.cos(th), Math.sin(th)], dt = d1[0] * -d2[1] + d2[0] * d1[1], bx = S[0] - Q[0], by = S[1] - Q[1], t = (bx * -d2[1] + d2[0] * by) / dt, s2 = (d1[0] * by - d1[1] * bx) / dt;
+  if (!(t > 70 && t < 320 && s2 > 70 && s2 < 320)) return null;
+  const p = scale([P, Q, [Q[0] + t * d1[0], Q[1] + t * d1[1]], S]), o = [g[0], g[1], g[2], g[3]];
+  return mk('「？」の{角度|かくど}は{何度|なんど}？', [poly(p, 'sun'), ...[0, 1, 3].map(i => tag(p, i, `${o[i]}°`, o[i])), tag(p, 2, '？', o[2])], o[2], ['{四角形|しかくけい}は、{線|せん}を1{本|ぽん}ひくと2つの{三角形|さんかくけい}になるよ。', `{四角形|しかくけい}の4つの{角|かく}の{合計|ごうけい}は 180 ＋ 180 ＝ 360°。わかっている3つで${o[0] + o[1] + o[3]}°。`], `360 − ${o[0] + o[1] + o[3]} ＝ ${o[2]}`, { i: 2 });
+});
+
+// ---- 19 図形をうごかす ----
+const MIRROR = { v: (x, y, n, m) => [n - 1 - x, y], h: (x, y, n, m) => [x, m - 1 - y], d: (x, y) => [y, x], r: (x, y, n, m) => [n - 1 - x, m - 1 - y] };
+const mirror = (R, lv) => until(() => {
+  const mode = lv === 1 ? 'v' : lv === 2 ? R.pick(['v', 'h']) : R.pick(['d', 'r']), n = 6, m = lv === 1 ? 4 : 6, u = 52, f = MIRROR[mode];
+  const own = (x, y) => mode === 'v' ? x < 3 : mode === 'd' ? x <= y : y < m / 2, src = range(n * m).filter(i => own(i % n, Math.floor(i / n)));
+  const on = new Set([R.pick(src)]), want = R.int(...[[4, 6], [6, 9], [6, 9]][lv - 1]);
+  while (on.size < want) { const c = R.pick([...on].flatMap(i => gridNb(n, m)[i]).filter(i => src.includes(i))); on.add(c); }
+  const img = new Set([...on].map(i => { const [x, y] = f(i % n, Math.floor(i / n), n, m); return y * n + x; }));
+  let t = 0; const ans = [], cells = range(n * m).map(i => { const x = i % n, y = Math.floor(i / n), o = { s: 'box', v: '', x: x * u, y: y * u, w: u - 3, h: u - 3 }; if (own(x, y)) return { ...o, fx: on.has(i) ? 1 : 0 }; if (img.has(i)) ans.push(t); return { ...o, t: t++ }; });
+  if (ans.length < 3) return null;
+  const W = n * u - 3, H = m * u - 3; cells.push(...(mode === 'v' ? [seg(W / 2, -6, W / 2, H + 6, 'axis')] : mode === 'h' ? [seg(-6, H / 2, W + 6, H / 2, 'axis')] : mode === 'd' ? [seg(-4, -4, W + 4, H + 4, 'axis')] : [{ s: 'pin', x: W / 2 - 9, y: H / 2 - 9, w: 18, h: 18, v: '' }]));
+  return { q: mode === 'r' ? 'まん{中|なか}の{点|てん}を{中心|ちゅうしん}に{半回転|はんかいてん}（180°）させても、おなじもようになるように、のこりのマスをぬろう。' : '{太|ふと}い{線|せん}でおったとき、ぴったりかさなるように、のこりのマスをぬろう。', kind: 'toggle', mark: true, board: { ...fit(cells), w: W, h: H, cells }, ans,
+    hints: [mode === 'r' ? '{点|てん}をとおって、はんたいがわのおなじきょりのマスをさがそう。' : '{線|せん}からのきょりが、{両|りょう}がわでおなじになるよ。', `ぬるマスは、ぜんぶで${ans.length}こ。${{ v: 'それぞれのだんで、{線|せん}に{近|ちか}いマスから{考|かんが}えよう。', h: 'それぞれの{列|れつ}で、{線|せん}に{近|ちか}いマスから{考|かんが}えよう。', d: '{左|ひだり}から○ばん{目|め}、{上|うえ}から△ばん{目|め}のマスは、{左|ひだり}から△ばん{目|め}、{上|うえ}から○ばん{目|め}にうつるよ。', r: 'いちばん{左上|ひだりうえ}のマスは、いちばん{右下|みぎした}のマスにうつるよ。' }[mode]}`], sol: `ぬるマスは${ans.length}こ`, data: { mode, u, W, H } };
+});
+const countShape = (R, lv) => until(() => {
+  const u = 54;
+  if (lv === 3 && R.int(0, 1)) {
+    const m = R.int(1, 3), h = R.int(1, 4), W = 280, H = 210, lx = (i, y) => 140 + (i * W / (m + 1) - 140) * y, t = (m + 2) * (m + 1) / 2 * h;
+    return { q: 'いろいろな{大|おお}きさの{三角形|さんかくけい}は、ぜんぶでいくつある？', kind: 'cells', board: figure([poly([[140, 0], [W, H], [0, H]], 'leaf'), ...range(m).map(i => seg(140, 0, lx(i + 1, 1), H)), ...range(h - 1).map(i => { const y = (i + 1) / h; return seg(lx(0, y), y * H, lx(m + 1, y), y * H); })], [B(0, 2), 'こ']), ans: [String(t)], hints: ['{底辺|ていへん}（{下|した}の{辺|へん}）がどの{横線|よこせん}にあるかで、わけてかぞえよう。', `いちばん{上|うえ}の{横線|よこせん}だけでは${(m + 2) * (m + 1) / 2}こ。ほかの{横線|よこせん}でもおなじだよ。`], sol: `${(m + 2) * (m + 1) / 2}こが${h}だんぶんで${t}こ`, data: { m, h } };
+  }
+  const w = lv === 1 ? R.int(2, 4) : R.int(2, lv === 3 ? 5 : 3), h = lv === 3 ? R.int(2, 3) : R.int(2, lv === 1 ? 4 : 3), cn = R.shuffle([0, w - 1, w * (h - 1), w * h - 1]).slice(0, R.int(0, w * h > 5 ? 2 : 0)), has = (x, y) => x < w && y < h && !cn.includes(y * w + x);
+  const cnt = {}; range(h).forEach(y => range(w).forEach(x => range(h - y).forEach(b => range(w - x).forEach(a => { if (lv === 1 && a !== b) return; if (range(b + 1).every(j => range(a + 1).every(i => has(x + i, y + j)))) { const s = lv === 1 ? a + 1 : (a + 1) * (b + 1); cnt[s] = (cnt[s] || 0) + 1; } }))));
+  const t = sum(Object.values(cnt)); if (t < 5 || t > 60 || Object.keys(cnt).length < 2) return null;
+  return { q: lv === 1 ? 'いろいろな{大|おお}きさの{正方形|せいほうけい}は、ぜんぶでいくつある？' : 'いろいろな{大|おお}きさの{長方形|ちょうほうけい}は、ぜんぶでいくつある？（{正方形|せいほうけい}もいれてかぞえる）', kind: 'cells', board: figure(range(w * h).filter(i => !cn.includes(i)).map(i => rect(i % w * u, Math.floor(i / w) * u, u, u, 'leaf')), [B(0, 2), 'こ']), ans: [String(t)], hints: [lv === 1 ? '1マスの{正方形|せいほうけい}、4マス（2×2）の{正方形|せいほうけい}…と、{大|おお}きさごとにわけてかぞえよう。' : '1マス、2マス、3マス…と、つかうマスの{数|かず}ごとにわけてかぞえよう。', `いちばん{小|ちい}さいのは${cnt[1]}こ。${lv === 1 ? '2×2' : 'マス2つぶん'}は${cnt[2] || 0}こ。`], sol: Object.entries(cnt).map(([s, c]) => `${lv === 1 ? `${s}×${s}` : `${s}マス`}が${c}こ`).join('、') + `。あわせて${t}こ`, data: { w, h, cn, sq: lv === 1 } };
+});
+const cubes = (R, lv) => until(() => {
+  const nr = lv === 1 ? 2 : 3, nc = 3, mx = lv === 1 ? 3 : 4, h = range(nr).map(() => range(nc).map(() => 0)), u = 34;
+  // 手前(行・列が大きいほう)ほど低くして、かくれて見えない山ができないようにする
+  range(nr).forEach(r => range(nc).forEach(c => { h[r][c] = R.int(r + c ? 0 : 2, Math.min(mx, r ? h[r - 1][c] : mx, c ? h[r][c - 1] : mx)); }));
+  const t = sum(h.flat()), top = h[0][0], full = nr * nc * top; if (t < [5, 9, 9][lv - 1] || t > full - (lv === 3 ? 3 : 1)) return null;
+  const P = (x, y, z) => [(x - y) * u * .87, (x + y) * u * .5 - z * u], cells = [];
+  range(nr).forEach(r => range(nc).forEach(c => range(h[r][c]).forEach(z => {
+    if (z === h[r][c] - 1) cells.push({ ...poly([P(c, r, z + 1), P(c + 1, r, z + 1), P(c + 1, r + 1, z + 1), P(c, r + 1, z + 1)], 'sun'), face: 1 });
+    if ((h[r + 1]?.[c] || 0) <= z) cells.push(poly([P(c, r + 1, z + 1), P(c + 1, r + 1, z + 1), P(c + 1, r + 1, z), P(c, r + 1, z)], 'wood'));
+    if ((h[r][c + 1] || 0) <= z) cells.push(poly([P(c + 1, r, z + 1), P(c + 1, r + 1, z + 1), P(c + 1, r + 1, z), P(c + 1, r, z)], 'ring'));
+  })));
+  const ly = range(top).map(z => h.flat().filter(x => x > z).length), ans = lv === 3 ? full - t : t;
+  return { q: lv === 3 ? `おなじ{大|おお}きさのつみきがある。あと{何|なん}こつむと、たて${nr}こ、よこ${nc}こ、{高|たか}さ${top}この{箱|はこ}の{形|かたち}になる？` : 'つみきは、ぜんぶで{何|なん}こある？ かくれているつみきもかぞえよう。（{上|うえ}のつみきの{下|した}には、かならずつみきがある）', kind: 'cells', board: figure(cells, [B(0, 2), 'こ']), ans: [String(ans)],
+    hints: [lv === 3 ? '{箱|はこ}になったときの{数|かず}から、いまある{数|かず}をひこう。' : '1だんずつ、{上|うえ}から{見|み}たときの{数|かず}をかぞえよう。', `いちばん{下|した}のだんは${ly[0]}こ${top > 1 ? `、2だん{目|め}は${ly[1]}こ` : ''}。${lv === 3 ? `{箱|はこ}は ${nr} × ${nc} × ${top} ＝ ${full}こ。` : ''}`], sol: `{下|した}のだんから ${ly.join(' ＋ ')} ＝ ${t}こ${lv === 3 ? `。${full} − ${t} ＝ ${ans}` : ''}`, data: { h, box: lv === 3 ? full : 0 } };
+});
+// 展開図の上でさいころを転がし、各マスにつく面(0-5、向かいは^1)を求める
+const foldNet = net => {
+  const key = (x, y) => `${x},${y}`, set = new Set(net.map(p => key(...p))), face = {}, go = (x, y, [d, t, n, s, e, w]) => {
+    if (!set.has(key(x, y)) || key(x, y) in face) return; face[key(x, y)] = d;
+    go(x + 1, y, [e, w, n, s, t, d]); go(x - 1, y, [w, e, n, s, d, t]); go(x, y + 1, [s, n, d, t, e, w]); go(x, y - 1, [n, s, t, d, e, w]);
+  };
+  go(...net[0], [0, 1, 2, 3, 4, 5]); return net.map(p => face[key(...p)]);
+};
+const dice = (R, lv) => until(() => {
+  const net = [[0, 0]]; while (net.length < 6) { const [x, y] = R.pick(net), [a, b] = R.pick([[1, 0], [-1, 0], [0, 1], [0, -1]]); if (!net.some(p => p[0] === x + a && p[1] === y + b)) net.push([x + a, y + b]); }
+  const f = foldNet(net); if (new Set(f).size < 6) return null;
+  const mx = Math.min(...net.map(p => p[0])), my = Math.min(...net.map(p => p[1])), cells0 = net.map(([x, y], i) => ({ x: x - mx, y: y - my, f: f[i] })).sort((a, b) => a.y - b.y || a.x - b.x);
+  const S = lv === 1 ? 7 : R.int(12, 30), lo = lv === 1 ? R.shuffle([1, 2, 3]) : R.shuffle(range(Math.ceil(S / 2) - 1).map(i => i + 1)).slice(0, 3), val = Array(6); lo.forEach((v, i) => { const s = R.int(0, 1); val[2 * i + s] = v; val[2 * i + 1 - s] = S - v; });
+  const shown = new Set(range(3).map(i => 2 * i + R.int(0, 1))), pr = R.int(0, 2); if (lv === 3) { shown.add(2 * pr); shown.add(2 * pr + 1); }
+  let b = 0; const u = 66, cells = cells0.map(c => ({ s: 'box', x: c.x * u, y: c.y * u, w: u - 2, h: u - 2, ...(shown.has(c.f) ? { v: String(val[c.f]) } : { b: b++, d: 2 }) })), ans = cells0.filter(c => !shown.has(c.f)).map(c => String(val[c.f]));
+  const g = cells0.find(c => !shown.has(c.f));
+  return { q: `くみたてると、さいころの{形|かたち}になるよ。むかいあう{面|めん}の{数|かず}をたすと、どれも${lv === 3 ? 'おなじ{数|かず}' : `<b>${S}</b>`}。あいている{面|めん}の{数|かず}は？`, kind: 'cells', board: fit(cells), ans, hints: ['まっすぐならんだマスは、1つとばしたマスとむかいあうよ。', lv === 3 ? `${val[2 * pr]}と${val[2 * pr + 1]}がむかいあうよ。` : `${val[g.f ^ 1]}とむかいあうのは、さいしょのあいている{面|めん}（いちばん{上|うえ}の、{左|ひだり}から）だよ。`], sol: `むかいあうのは ${range(3).map(i => `${val[2 * i]}と${val[2 * i + 1]}`).join('、')}`, data: { net: cells0.map(c => [c.x, c.y]), S, sum7: lv < 3 } };
+});
+
 const CHAPTERS = [
   ['くらい', [['regroup', 'まとめてかぞえる', regroup], ['stepGrid', '1・10・100マス', stepGrid]]],
   ['くらべる', [['middle', 'まん{中|なか}の{数|かず}', middle], ['honey', 'はちの{巣|す}の{道|みち}', honey], ['cards', 'カードでくらべっこ', cards]]],
@@ -637,12 +873,16 @@ const CHAPTERS = [
   ['かけ{算|ざん}', [['mulEase', 'かけ{算|ざん}のくふう', mulEase], ['mulTable', 'かけ{算|ざん}の{表|ひょう}パズル', mulTable], ['mulPair', 'かけてさがす', mulPair]]],
   ['わり{算|ざん}', [['divide', 'わり{算|ざん}とあまり', divide], ['remain', 'あまりたんてい', remain], ['ops4', '＋−×÷さがし', ops4]]],
   ['{文章題|ぶんしょうだい}', [['storyAdd', 'たす・ひくのお{話|はなし}', storyAdd], ['storyLine', 'ならびと{間|あいだ}', storyLine], ['storyMul', 'かける・わるのお{話|はなし}', storyMul]]],
+  ['{分数|ぶんすう}', [['fracRead', '{色|いろ}のところの{分数|ぶんすう}', fracRead], ['fracOf', '{何|なん}このうちの{分数|ぶんすう}', fracOf], ['fracCalc', '{分数|ぶんすう}の{計算|けいさん}', fracCalc], ['fracBig', '{分数|ぶんすう}くらべ', fracBig]]],
+  ['{小数|しょうすう}', [['decRead', '0.1をあつめる', decRead], ['decLine', '{目|め}もりを{読|よ}む', decLine], ['decCalc', '{小数|しょうすう}の{計算|けいさん}', decCalc], ['decMagic', '{小数|しょうすう}の{魔方陣|まほうじん}', decMagic]]],
+  ['{図形|ずけい}をはかる', [['perim', 'まわりの{長|なが}さ', perim], ['area', '{広|ひろ}さ', area], ['angle', '{角度|かくど}', angle]]],
+  ['{図形|ずけい}をうごかす', [['mirror', 'ぴったりかさなる{形|かたち}', mirror], ['countShape', 'かくれた{図形|ずけい}かぞえ', countShape], ['cubes', 'つみきかぞえ', cubes], ['dice', 'さいころの{展開図|てんかいず}', dice]]],
 ].map(([name, types], i) => ({ no: i + 1, name, types: types.map(([id, name]) => ({ id, name })), gens: types }));
 const GEN = Object.fromEntries(CHAPTERS.flatMap(c => c.gens.map(([id, , g]) => [id, g])));
 CHAPTERS.forEach(c => delete c.gens);
 
 const make = (type, lv, seed) => ({ type, lv, seed, ...GEN[type](rng(seed * 31 + lv), lv) });
-const same = (kind, a, b) => kind === 'toggle' ? a.length === b.length && [...a].sort((x, y) => x - y).every((v, i) => v === [...b].sort((x, y) => x - y)[i]) : a.length === b.length && a.every((v, i) => /^\d+$/.test(v) ? Number(v) === Number(b[i]) : v === b[i]);
+const same = (kind, a, b) => kind === 'toggle' ? a.length === b.length && [...a].sort((x, y) => x - y).every((v, i) => v === [...b].sort((x, y) => x - y)[i]) : a.length === b.length && a.every((v, i) => /^\d/.test(b[i]) ? Number(v) === Number(b[i]) : v === b[i]);
 const check = (p, v) => same(p.kind, v, p.ans);
 globalThis.MORI = { CHAPTERS, make, check };
 }
