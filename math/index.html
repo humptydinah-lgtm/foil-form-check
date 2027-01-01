@@ -5,14 +5,14 @@
 <title>さんすうパズルの森</title>
 <meta name="claude:search" content="小学生むけの算数パズル問題アプリ。たし算からわり算・分数・小数・図形・文章題まで、19の単元・50種類・3レベルの問題を自動で作り、ヒントと解説つきで解く。切り株の年輪が、できた数だけ色づく森の画面。別名: 算数ドリル、思考力パズル、計算パズル。">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="fonts/maru.css"><!-- 日本語の字形で出すための同梱フォント -->
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f4f8e4,#10231c);--ink:light-dark(#17352a,#eaf3dc);--soft:light-dark(#4c6557,#a9c2b0);--card:light-dark(#fff,#1b3429);--line:light-dark(#17352a,#8fb39c);--leaf:light-dark(#cfe3a4,#2c5140);--sun:#ffc93c;--hot:light-dark(#d9480f,#ff8a4c);--wood:light-dark(#f0cf97,#6e5231);--ring:light-dark(#c9975a,#a57c4b);--ok:light-dark(#1f7a4d,#7fe0a8)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.8 "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.8 "Mori Maru","Hiragino Maru Gothic ProN","Hiragino Sans","BIZ UDPGothic","Yu Gothic","Noto Sans CJK JP","Noto Sans JP",sans-serif;overflow-x:clip}
 h1,h2,h3,p{margin:0}h1,h2,h3{font-weight:900;line-height:1.35}
-rt{font-size:.55em;font-weight:500}
+ruby{ruby-align:center}rt{font-size:.5em;font-weight:500;letter-spacing:-.06em}
 button{font:inherit;font-weight:700;color:inherit;background:none;border:0;cursor:pointer;min-height:44px;touch-action:manipulation}
 button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
 button:disabled{opacity:.45;cursor:default}
@@ -78,6 +78,7 @@ table{border-collapse:collapse;width:100%;font-size:15px}td,th{text-align:right;
 {
 const { CHAPTERS, make, check } = MORI, SET = 5, KEY = 'mori-sansu-v1';
 const TYPES = CHAPTERS.flatMap(c => c.types.map(t => ({ ...t, ch: c }))), T = Object.fromEntries(TYPES.map(t => [t.id, t]));
+document.documentElement.lang = 'ja';
 const app = document.getElementById('app'), $ = id => document.getElementById(id);
 const rb = s => s.replace(/\{([^|{}]+)\|([^}]+)\}/g, '<ruby>$1<rt>$2</rt></ruby>'), plain = s => s.replace(/\{([^|{}]+)\|[^}]+\}/g, '$1').replace(/<[^>]+>/g, '');
 // log: {t:種類, l:レベル, r:0=自力で1回 1=ヒントかやり直し 2=答えを見た, s:秒, d:日付} / won: {"種類-レベル":1}

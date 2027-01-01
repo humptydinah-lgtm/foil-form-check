@@ -2,12 +2,22 @@
 // エンジンの解法とは別に書いた総当たりで、「答えが条件を満たす」「答えが1通り」を確かめる。
 import './engine.js';
 import assert from 'node:assert';
+import { readFileSync } from 'node:fs';
 const { CHAPTERS, make, check } = globalThis.MORI, N = +process.argv[2] || 200;
 const R = n => [...Array(n).keys()], S = l => l.reduce((a, b) => a + b, 0);
 const product = (n, vals) => n ? product(n - 1, vals).flatMap(p => vals.map(v => [...p, v])) : [[]];
 const permute = l => l.length ? l.flatMap((x, i) => permute(l.filter((_, j) => j !== i)).map(p => [x, ...p])) : [[]];
 const det = m => m.length === 1 ? m[0][0] : S(m[0].map((v, c) => (c % 2 ? -v : v) * det(m.slice(1).map(r => r.filter((_, j) => j !== c)))));
 const polys = p => p.board.cells.filter(c => c.s === 'poly'), areaOf = q => Math.abs(S(q.map(([x, y], i) => { const [X, Y] = q[(i + 1) % q.length]; return x * Y - X * y; }))) / 2, near = (a, b, e) => assert(Math.abs(a - b) < e, `図から計算すると${a}、答えは${b}`);
+// ふりがな: 数につく語の読みを、答え合わせ用の表と比べる。ふりがなのない漢字と、同梱フォントにない字も見つける
+const glyphs = new Set(readFileSync(new URL('./fonts/chars.txt', import.meta.url), 'utf8')), noFont = s => [...s].filter(c => c > '~' && !glyphs.has(c));
+const HON = ['ぽん', 'ぽん', 'ほん', 'ぼん', 'ほん', 'ほん', 'ぽん', 'ほん', 'ぽん', 'ほん'], FUN = ['ぷん', 'ぷん', 'ふん', 'ぷん', 'ぷん', 'ふん', 'ぷん', 'ふん', 'ぷん', 'ふん'], HIKI = ['ぴき', 'ぴき', 'ひき', 'びき', 'ひき', 'ひき', 'ぴき', 'ひき', 'ぴき', 'ひき'];
+const reading = p => { for (const s of [p.q, ...p.hints, p.sol]) {
+  for (const [, n, k, y] of s.matchAll(/(\d+)\{(本|分|日|人)\|([^}]+)\}/g)) { if (k === '本') assert.equal(y, HON[n % 10], s); if (k === '分' && y !== 'ぶん') assert.equal(y, FUN[n % 10], s); if (k === '人') assert(+n > 2 && y === 'にん', s); if (k === '日') assert(y === 'にち' && +n > 10 && ![14, 20, 24].includes(+n), s); }
+  for (const [, n, y] of s.matchAll(/(\d+)([ひびぴ]き)/g)) assert.equal(y, HIKI[n % 10], s);
+  assert.deepEqual(s.replace(/<b class="kan">.*?<\/b>/, '').replace(/\{[^}]+\}/g, '').replace(/「[一二三四五六七八九十百千万]+」/g, '').match(/[一-龥]+/g), null, `ふりがななし: ${s}`);
+  assert.deepEqual(noFont(s), [], 'フォントにない字');
+} assert.deepEqual(noFont(p.board.cells.map(c => c.v || '').join('')), [], 'フォントにない字'); };
 const tpls = {}; // 文章題でまだ出ていない型
 const n0 = p => +p.ans[0], uniq = (sols, ans) => { assert.equal(sols.length, 1); assert.deepEqual(sols[0].map(String), ans); };
 
@@ -82,7 +92,7 @@ const V = {
 };
 V.honeySkip = V.honey; V.storyAdd = V.storyMul = V.storyLine = V.guess;
 
-const only = process.argv[3]?.split(','); let total = 0; const weak = [];
+const only = process.argv[3]?.split(','); let total = 0; assert.deepEqual(noFont(readFileSync(new URL('./index.html', import.meta.url), 'utf8')), [], 'フォントにない字'); const weak = [];
 for (const { id } of CHAPTERS.flatMap(c => c.types)) {
   if (only && !only.includes(id)) continue;
   const t0 = Date.now(); let slow = 0;
@@ -94,6 +104,7 @@ for (const { id } of CHAPTERS.flatMap(c => c.types)) {
       const at = `${id} Lv${lv} seed${seed}`;
       try {
         V[id](p, p.data); assert(check(p, p.ans)); assert(!check(p, p.kind === 'cells' ? p.ans.map(x => x === '+' ? '−' : x === '−' ? '+' : String(+x + 1)) : []));
+        reading(p);
         assert.equal(p.hints.length, 2); assert(!/undefined|NaN|null/.test(p.q + p.hints + p.sol + JSON.stringify(p.board)));
         const bl = p.board.cells.filter(c => c.b !== undefined); if (p.kind === 'cells') { assert.deepEqual(bl.map(c => c.b).sort((x, y) => x - y), R(p.ans.length)); p.ans.forEach((x, i) => assert(x.length <= bl.find(c => c.b === i).d, '桁数')); }
       } catch (e) { e.message = `${at}: ${e.message}\n${p.q}`; throw e; }
