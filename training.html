@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>15分ひきしめ</title>
-<meta name="claude:search" content="器具なしの自重トレーニングアプリ。1回15分（または5分）のメニューを、人のイラストのアニメーションとカウントダウン、声の案内に合わせて進める。下半身・お腹・全身の3メニューが順番に出て、やった日がカレンダーに残る。黄色い画面のワークアウトタイマー。">
+<meta name="claude:search" content="器具なしの自重トレーニングアプリ。1回15分（または5分）のメニューを、人のイラストのアニメーションとカウントダウン、声の案内に合わせて進める。下半身・お腹・全身の3メニューが順番に出て、やった日がカレンダーに残る。手持ちの曲ファイルを入れて流せる。黄色い画面のワークアウトタイマー。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
 <style>
@@ -46,8 +46,8 @@ details{margin-top:16px}summary{cursor:pointer;font-weight:800;min-height:44px;d
 #cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;font-size:14px}
 #cal span{aspect-ratio:1;display:grid;place-items:center;border-radius:50%;max-height:48px;margin:auto;width:100%;max-width:48px}
 #cal .h{aspect-ratio:auto;color:var(--sub)}#cal .on{background:var(--hot);color:#fff;font-weight:800}#cal .td{box-shadow:inset 0 0 0 2px var(--ink)}
-#log{list-style:none;margin:0;padding:0}#log li{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--line);min-height:52px}
-#log button{background:none;min-height:44px;color:var(--sub);font-size:14px}
+#log,.ls{list-style:none;margin:0;padding:0}.ls span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#log li,.ls li{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--line);min-height:52px}
+#log button,.ls button{flex:none;background:none;min-height:44px;color:var(--sub);font-size:14px}
 .set label{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:56px;border-bottom:1px solid var(--line)}
 select{font-family:inherit;font-size:16px;font-weight:800;min-height:44px;padding:0 10px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
 input[type=checkbox]{width:26px;height:26px;accent-color:var(--hot)}
@@ -59,6 +59,7 @@ dialog::backdrop{background:#0009}dialog svg{background:var(--stage)}
 #segs{display:flex;gap:3px;height:8px}#segs i{flex:1 1 0;background:color-mix(in srgb,var(--ink) 22%,transparent);border-radius:4px;overflow:hidden}#segs i::after{content:"";display:block;height:100%;width:var(--p,0%);background:var(--ink)}
 .pt{display:flex;justify-content:space-between;margin-top:8px;font-weight:800;font-size:15px}
 #pfig{flex:1 1 200px;min-height:150px}
+#now{align-self:center;max-width:100%;display:flex;align-items:center;gap:4px;font-size:14px}#now span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#now button{flex:none;background:none;min-height:44px;font-size:14px;text-decoration:underline}
 #ph{align-self:center;background:var(--ink);color:var(--stage);border-radius:20px;padding:4px 18px;font-weight:800;min-height:36px;font-size:18px}
 .pn{display:flex;align-items:center;gap:16px;max-width:680px;width:100%;margin:8px auto}
 #sec{font-size:clamp(72px,20vw,112px);line-height:1;font-weight:800;font-variant-numeric:tabular-nums;min-width:1.25em;text-align:center}
@@ -96,6 +97,17 @@ dialog::backdrop{background:#0009}dialog svg{background:var(--stage)}
     <div id="cal"></div></div>
   <div><h2>最近の記録</h2><ul id="log"></ul><p class="hint" id="store">記録はこの端末のブラウザに残る。</p></div>
 </div></section>
+<section class="band"><div class="wrap">
+  <h2>音楽</h2>
+  <div class="two">
+    <div><b>ミュージックアプリの曲を流す（iPhone）</b><p style="margin:4px 0 0">先にミュージックアプリで再生してから、ここに戻って始める。合図の音は曲に重なる設定にしてある。曲が止まるときは、設定の「声の案内」を切る。マナーモード中は合図の音が鳴らない。</p></div>
+    <div><b>曲ファイルを入れて流す</b><p style="margin:4px 0 12px">始めると自動で流れ、一時停止で止まる。曲はこの端末の中だけに残る。</p>
+      <input type="file" id="mf" accept="audio/*,.mp3,.m4a,.aac,.wav" multiple hidden><button class="main" id="ma">曲を選ぶ</button>
+      <ul id="ml" class="ls"></ul><p class="hint" id="mmsg" role="status"></p>
+      <div class="set" id="mset" hidden><label for="mon2">始めたら曲を流す<input type="checkbox" id="mon2"></label><label for="msh">順番をまぜる<input type="checkbox" id="msh"></label></div></div>
+  </div>
+  <p class="hint">iTunesで買った曲（m4a）は入れられる。Apple Musicの配信曲と、2009年ごろまでに買った保護つきの曲（m4p）は、コピー防止のため入れられない。</p>
+</div></section>
 <section class="band"><div class="wrap two">
   <div class="set"><h2>設定</h2>
     <label for="lv">強さ<select id="lv"><option value="30">やさしい（30秒動く・25秒休む）</option><option value="40">ふつう（40秒・15秒）</option><option value="45">しっかり（45秒・10秒）</option></select></label>
@@ -110,6 +122,7 @@ dialog::backdrop{background:#0009}dialog svg{background:var(--stage)}
 
 <div id="play" hidden>
   <div id="segs"></div><div class="pt"><span id="ppart"></span><span id="pleft"></span></div>
+  <div id="now" hidden><span id="nn"></span><button id="nx">次の曲</button></div>
   <svg id="pfig" role="img" aria-label="動きの見本"></svg>
   <div id="ph"></div>
   <div class="pn"><div id="sec"></div><div><h2 id="pname"></h2><p id="pcue"></p></div></div>
@@ -213,7 +226,7 @@ class Fig{
 
 /* ---- 保存 ---- */
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
-const S={lv:40,vo:true,be:true,sw:{},...load('tr-set',{})};let rows=load('tr-log',[]),col=null,db=null;
+const S={lv:40,vo:true,be:true,mu:true,sh:false,sw:{},...load('tr-set',{})};let rows=load('tr-log',[]),col=null,db=null;
 const day=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const put=r=>{if(db)db.doc(col+'/'+r.id).set({id:r.id,at:r.at,day:r.day,menu:r.menu,min:r.min}).then(()=>{r.ok=1;keep('tr-log',rows)}).catch(()=>{$('store').textContent='保存先につながらない。記録はこの端末に残した。次に開いたときに送る。'})};
 const save=()=>{rows.sort((a,b)=>b.at-a.at);keep('tr-log',rows);drawLog()};
@@ -248,25 +261,45 @@ $('lv').onchange=e=>{S.lv=+e.target.value;keep('tr-set',S)};for(const i of['vo',
 
 /* ---- 音・声 ---- */
 let ac=null,wl=null;const beep=(f,d=.12)=>{if(!S.be||!ac)return;try{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(.25,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch{}};
-const say=t=>{if(!S.vo||!('speechSynthesis'in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t),v=speechSynthesis.getVoices().find(v=>/^ja/i.test(v.lang));u.lang='ja-JP';if(v)u.voice=v;speechSynthesis.speak(u)}catch{}};
+const say=t=>{if(!S.vo||!('speechSynthesis'in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t),v=speechSynthesis.getVoices().find(v=>/^ja/i.test(v.lang));u.lang='ja-JP';if(v)u.voice=v;u.onstart=()=>{au.volume=.3};u.onend=u.onerror=()=>{au.volume=1};speechSynthesis.speak(u)}catch{}};
 const hush=()=>{try{speechSynthesis.cancel()}catch{}};
 const wake=()=>{try{navigator.wakeLock?.request('screen').then(w=>{if(run&&!run.pause){wl?.release();wl=w}else w.release()}).catch(()=>{})}catch{}};
 const sleep=()=>{wl?.release().catch(()=>{});wl=null};
+
+/* ---- 音楽：曲ファイルは IndexedDB（この端末）に置く ---- */
+const au=new Audio;let songs=[],q=[],url='',bad=0;
+const idb=new Promise((ok,ng)=>{try{const o=indexedDB.open('tr-music',1);o.onupgradeneeded=()=>o.result.createObjectStore('s',{keyPath:'id'});o.onsuccess=()=>ok(o.result);o.onerror=()=>ng(o.error)}catch(e){ng(e)}});
+const tx=(mode,f)=>idb.then(d=>new Promise((ok,ng)=>{const t=d.transaction('s',mode),x=f(t.objectStore('s'));t.oncomplete=()=>ok(x.result);t.onerror=t.onabort=()=>ng(t.error)}));
+/* 曲ファイルがなければ ambient：ほかのアプリの音楽を止めずに重ねる（対応ブラウザのみ） */
+const session=()=>{try{if(navigator.audioSession)navigator.audioSession.type=S.mu&&songs.length?'playback':'ambient'}catch{}};
+function drawSongs(){$('mset').hidden=!songs.length;$('ml').replaceChildren(...songs.map(x=>{const l=document.createElement('li'),n=document.createElement('span'),b=document.createElement('button');n.textContent=x.name;b.textContent='外す';b.setAttribute('aria-label',x.name+'を外す');b.onclick=()=>{songs=songs.filter(y=>y!==x);q=[];drawSongs();tx('readwrite',s=>s.delete(x.id)).catch(()=>{})};l.append(n,b);return l}))}
+function nextSong(){if(!run||!songs.length||bad>=songs.length){$('now').hidden=true;return}
+  if(!q.length){q=[...songs];if(S.sh)for(let i=q.length;i>1;){const j=Math.floor(Math.random()*i--);[q[i],q[j]]=[q[j],q[i]]}}
+  const x=q.shift();URL.revokeObjectURL(url);url=URL.createObjectURL(x.blob);au.src=url;$('nn').textContent=x.name;$('now').hidden=false;if(!run.pause)au.play().catch(()=>{})}
+function music(v){if(!S.mu||!songs.length)return;if(v==='start'){q=[];bad=0;nextSong()}else if(v==='stop'){au.pause();$('now').hidden=true}else if(v)au.play().catch(()=>{});else au.pause()}
+au.onended=nextSong;au.onplaying=()=>{bad=0};au.onerror=()=>{if(!run)return;bad++;$('mmsg').textContent=`「${$('nn').textContent}」は再生できなかった。`;nextSong()};
+$('nx').onclick=()=>{bad=0;nextSong()};$('ma').onclick=()=>$('mf').click();
+$('mf').onchange=async e=>{const fs=[...e.target.files];e.target.value='';const no=[];let lost=false;$('mmsg').textContent='入れている…';
+  for(const [i,f] of fs.entries()){if(/\.m4p$/i.test(f.name)||!/\.(mp3|m4a|aac|wav|ogg|flac|mp4)$/i.test(f.name)&&!f.type.startsWith('audio/')){no.push(f.name);continue}
+    const x={id:Date.now()+'-'+i,name:f.name.replace(/\.[^.]+$/,''),blob:f};songs.push(x);try{await tx('readwrite',s=>s.put(x))}catch{lost=true}}
+  drawSongs();$('mmsg').textContent=[no.length?'入れられない形式：'+no.join('、'):'',lost?'端末に保存できなかった曲がある。この画面を閉じるまでは流せる。':''].filter(Boolean).join(' ')};
+tx('readonly',s=>s.getAll()).then(r=>{songs=[...r,...songs];drawSongs()}).catch(()=>{});
+for(const[i,k]of[['mon2','mu'],['msh','sh']]){$(i).checked=S[k];$(i).onchange=e=>{S[k]=e.target.checked;keep('tr-set',S)}}
 
 /* ---- 実行 ---- */
 let run=null;
 function plan(min){const L=[],ms=moves(),w=S.lv,add=(p,id,d,rest)=>L.push({p,id,d,rest});
   const W=min===15?WARM:['march','hinge'],Ms=min===15?[...ms,...ms]:ms.slice(0,3),C=min===15?COOL:['flexor','child'],slot=min===15?55:60;
   W.forEach(i=>add('準備運動',i,30));Ms.forEach((i,j)=>{const wk=slot-55+w;add(min===15?`メイン ${j<6?1:2}周目`:'メイン',i,wk);add('休む',Ms[j+1]||C[0],slot-wk,1)});C.forEach(i=>add('ストレッチ',i,30));return L}
-function start(min){if($('dlg').open)$('dlg').close();try{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}
+function start(min){if($('dlg').open)$('dlg').close();session();try{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}
   run={L:plan(min),i:0,s:0,played:0,menu,pause:false,last:performance.now()};$('segs').replaceChildren(...run.L.map(x=>{const i=document.createElement('i');i.style.flexGrow=x.d;return i}));
-  $('home').inert=true;$('play').hidden=false;view('');document.body.style.overflow='hidden';wake();enter();$('bs').focus()}
+  $('home').inert=true;$('play').hidden=false;view('');document.body.style.overflow='hidden';wake();music('start');enter();$('bs').focus()}
 function view(v){for(const q of['.pt','#pfig','#ph','.pn','.pc','#segs'])$('play').querySelector(q.replace('#play ',''))?.toggleAttribute('hidden',v!=='');$('ask').hidden=v!=='ask';$('done').hidden=v!=='done'}
 function enter(){const x=run.L[run.i],e=E[x.id];run.s=0;run.half=false;run.b=null;$('ppart').textContent=x.p;$('pname').textContent=(x.rest?'次は ':'')+e.n;$('pcue').textContent=x.rest?e.c[0]:e.c.join('。')+'。';
   beep(x.rest?520:880,.3);say(x.rest?`休む。次は、${e.n}`:`${e.n}。${run.L[run.i-1]?.rest?e.c[1]:e.c[0]}`);[...$('segs').children].forEach((c,i)=>c.style.setProperty('--p',i<run.i?'100%':'0%'))}
-function pause(v){if(!run||run.pause===v)return;run.pause=v;$('bs').textContent=v?'再開':'一時停止';if(v){hush();sleep()}else wake()}
+function pause(v){if(!run||run.pause===v)return;run.pause=v;$('bs').textContent=v?'再開':'一時停止';music(!v);if(v){hush();sleep()}else wake()}
 function go(d){if(!run)return;const n=run.i+d;if(n<0){enter();return}if(n>=run.L.length){finish();return}run.i=n;enter()}
-function finish(){const m=Math.round(run.played/60),r=run;const ok=r.played>=60;hush();sleep();
+function finish(){const m=Math.round(run.played/60),r=run;const ok=r.played>=60;music('stop');hush();sleep();
   if(ok){picked=false;const at=Date.now();addRow({id:'s'+at,at,day:day(),menu:r.menu,min:m})}
   $('dt').textContent=ok?`${m}分動いた。今週は${week()}日目、これまでで${rows.length}回目。次は${M[{A:'B',B:'C',C:'A'}[r.menu]].n}。`:'1分未満なので記録には残していない。';$('done').querySelector('h2').textContent=ok?'できた':'おわり';
   if(ok){[660,880,1100].forEach((f,i)=>setTimeout(()=>beep(f,.35),i*160));say('できた。おつかれさま')}run=null;view('done');$('dc').focus()}
@@ -287,7 +320,7 @@ function frame(now){requestAnimationFrame(frame);
   if(!$('play').hidden)return;const s=(now-t0)/1000;if($('dlg').open){const e=E[show],c=Math.floor(s/(e.T*2))%2;df.draw(e,s,e.sw&&c);return}
   const ms=moves(),i=Math.floor(now/6000)%6,e=E[ms[i]];hf.draw(e,now%6000/1000);if($('hcap').textContent!==e.n)$('hcap').textContent=e.n}
 home();drawLog();requestAnimationFrame(frame);
-window.__tr={E,Fig,plan,get run(){return run}};
+window.__tr={E,Fig,plan,au,get run(){return run}};
 }
 </script>
 </body>
