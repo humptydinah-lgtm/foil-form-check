@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>さんすうパズルの森</title>
+<meta name="claude:search" content="小学生むけの算数パズル問題アプリ。12の単元・26種類・3レベルの問題を自動で作り、ヒントと解説つきで解く。切り株の年輪が、できた数だけ色づく森の画面。別名: 算数ドリル、思考力パズル、計算パズル。">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f8e4,#10231c);--ink:light-dark(#17352a,#eaf3dc);--soft:light-dark(#4c6557,#a9c2b0);--card:light-dark(#fff,#1b3429);--line:light-dark(#17352a,#8fb39c);--leaf:light-dark(#cfe3a4,#2c5140);--sun:#ffc93c;--hot:light-dark(#d9480f,#ff8a4c);--wood:light-dark(#f0cf97,#6e5231);--ring:light-dark(#c9975a,#a57c4b);--ok:light-dark(#1f7a4d,#7fe0a8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.8 "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}h1,h2,h3{font-weight:900;line-height:1.35}
+rt{font-size:.55em;font-weight:500}
+button{font:inherit;font-weight:700;color:inherit;background:none;border:0;cursor:pointer;min-height:44px;touch-action:manipulation}
+button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+main{max-width:1080px;margin:auto;padding:0 16px 48px}
+.big{background:var(--sun);color:#17352a;border-radius:999px;padding:8px 28px;font-size:19px;box-shadow:0 4px 0 #c98f00}
+.big:active{transform:translateY(3px);box-shadow:0 1px 0 #c98f00}
+.sub{border:2px solid var(--line);border-radius:999px;padding:4px 18px}
+.hero{position:relative;background:#bfe6ea;color:#17352a;overflow:hidden;height:clamp(290px,44vw,400px)}
+.hero svg{position:absolute;inset:0;width:100%;height:100%}
+.hero div{position:relative;max-width:1080px;margin:auto;padding:28px 16px}
+.hero h1{font-size:clamp(32px,6vw,52px);line-height:1.1;margin-bottom:6px}
+.hero p{margin-bottom:14px;max-width:24em}
+.stumps{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px 10px;margin-top:22px}
+.stumps button{display:grid;justify-items:center;gap:4px;line-height:1.5;text-wrap:balance;word-break:auto-phrase;align-content:start;border-radius:18px;padding:8px 4px}
+.stumps button:hover{background:var(--leaf)}
+.stumps svg{width:112px;max-width:100%;height:auto}
+.bar{display:flex;align-items:center;gap:12px;padding:12px 0;flex-wrap:wrap}.bar h2{flex:1;font-size:22px}
+.type{background:var(--card);border-radius:18px;padding:14px 18px;margin-bottom:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.type h3{flex:1 1 180px;font-size:19px}
+.lv{display:flex;gap:8px;flex:1 1 270px;max-width:420px}
+.lv button{flex:1;background:var(--leaf);border-radius:12px;padding:4px;line-height:1.4}
+.lv button.won{background:var(--sun);color:#17352a}.lv small{display:block;font-size:13px;font-weight:500}
+#play{max-width:720px}
+.dots{display:flex;gap:6px;flex:1}.dots i{width:18px;height:18px;border-radius:50%;border:2px solid var(--line)}
+.dots i.r0{background:var(--sun)}.dots i.r1{background:var(--leaf)}.dots i.r2{background:var(--soft)}.dots i.now{box-shadow:0 0 0 3px var(--hot)}
+#q{font-size:18px;margin:4px 0 14px}.kan{font-size:30px}
+#board{display:block;margin:auto;max-width:100%;height:auto;user-select:none;overflow:visible;touch-action:manipulation}
+#board text{font-weight:700;fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+#board .c{fill:var(--card);stroke:var(--line);stroke-width:2}
+#board .given .c{fill:var(--leaf)}
+#board .tap{cursor:pointer}#board g:focus{outline:none}#board g:focus-visible .c{stroke:var(--hot);stroke-width:4}
+#board .sel .c{stroke:var(--hot);stroke-width:4}#board .bad .c{fill:light-dark(#ffd3c2,#7a3217)}
+#board .in text{fill:var(--hot)}
+#board .on .c{fill:var(--sun)}#board .on text{fill:#17352a}
+#board .off .c{fill:transparent;stroke-dasharray:5 5}#board .off text{opacity:.4}
+#board .x{stroke:var(--hot);stroke-width:5;stroke-linecap:round}
+#board .ln{stroke:var(--line);stroke-width:3;stroke-linecap:round}#board .road{stroke:var(--ring);stroke-width:12;stroke-linecap:round}
+#board .way{fill:none;stroke:var(--hot);stroke-width:4;stroke-linejoin:round;stroke-linecap:round;opacity:.75;pointer-events:none}
+#board .pin{fill:var(--hot)}#board .pin+text{fill:light-dark(#fff,#17352a)}
+#pad{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;max-width:440px;margin:18px auto 0}
+#pad button{background:var(--card);border:2px solid var(--line);border-radius:12px;font-size:22px;min-height:50px;padding:0}#pad.two{grid-template-columns:repeat(3,1fr)}
+#msg{min-height:34px;text-align:center;font-weight:700;margin-top:12px}#msg.ok{color:var(--ok);font-size:22px}#msg.ng{color:var(--hot)}
+.act{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:8px}
+#note p{background:var(--leaf);border-radius:14px;padding:10px 16px;margin-top:12px}#note .sol{background:var(--card);border:2px solid var(--ok)}
+.end{text-align:center;padding:28px 0}.end svg{width:190px;height:190px}.end h2{font-size:32px}
+.end .act{margin-top:20px}
+table{border-collapse:collapse;width:100%;font-size:15px}td,th{text-align:right;padding:8px 4px;border-bottom:1px solid var(--leaf)}td:first-child,th:first-child{text-align:left}
+.meter{display:inline-block;width:64px;height:10px;border-radius:5px;background:var(--leaf);overflow:hidden;margin-right:6px}.meter i{display:block;height:100%;background:var(--hot)}
+.sums{display:flex;flex-wrap:wrap;gap:8px 36px;margin:8px 0 18px}.sums b{font-size:34px;font-weight:900;line-height:1.2;display:block}
+@media(max-width:900px){.stumps{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:600px){.stumps{grid-template-columns:repeat(3,minmax(0,1fr))}.stumps button{font-size:15px}.hero{height:350px}.hero svg{top:auto;bottom:0;height:195px}}
+@media(max-width:560px){.meter{display:none}table{font-size:14px}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="engine.js"></script>
+<script>
+{
+const { CHAPTERS, make, check } = MORI, SET = 5, KEY = 'mori-sansu-v1';
+const TYPES = CHAPTERS.flatMap(c => c.types.map(t => ({ ...t, ch: c }))), T = Object.fromEntries(TYPES.map(t => [t.id, t]));
+const app = document.getElementById('app'), $ = id => document.getElementById(id);
+const rb = s => s.replace(/\{([^|{}]+)\|([^}]+)\}/g, '<ruby>$1<rt>$2</rt></ruby>'), plain = s => s.replace(/\{([^|{}]+)\|[^}]+\}/g, '$1').replace(/<[^>]+>/g, '');
+// log: {t:種類, l:レベル, r:0=自力で1回 1=ヒントかやり直し 2=答えを見た, s:秒, d:日付} / won: {"種類-レベル":1}
+let db = { log: [], won: {}, now: null };
+try { db = { ...db, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch {} };
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const seed = () => Math.floor(Math.random() * 1e8) + 1;
+let p = null, st = null; // 今の問題と入力の状態
+
+const stump = (c, size) => {
+  const keys = c.types.flatMap(t => [1, 2, 3].map(l => `${t.id}-${l}`)), n = keys.length, got = keys.filter(k => db.won[k]).length;
+  return `<svg viewBox="0 0 120 120" ${size ? `width="${size}"` : ''} aria-hidden="true"><path d="M60 4c17-1 34 8 45 23 11 16 12 41 3 59-9 17-29 29-49 29S18 103 9 85C1 67 3 42 15 26 26 12 43 5 60 4z" fill="var(--ring)"/>${[...keys].map((_, i) => { const k = n - 1 - i; return `<circle cx="60" cy="60" r="${14 + 36 * (k + 1) / n}" fill="${k < got ? 'var(--sun)' : 'var(--wood)'}" stroke="var(--ring)" stroke-width="2"/>`; }).join('')}<circle cx="60" cy="60" r="14" fill="var(--card)"/><text x="60" y="61" text-anchor="middle" dominant-baseline="central" font-size="17" font-weight="900" fill="var(--ink)">${c.no}</text></svg>`;
+};
+const go = h => { if (location.hash === '#' + h) route(); else location.hash = h; };
+
+// ---- ホーム ----
+const tree = (x, y, s, a, b) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-7 0 L-5 -50 L5 -50 L7 0z" fill="#8a5a2b"/><path d="M0 -150 C34 -150 44 -112 38 -92 C60 -82 54 -34 20 -36 L-20 -36 C-54 -34 -60 -82 -38 -92 C-44 -112 -34 -150 0 -150z" fill="${a}"/><path d="M0 -150 C34 -150 44 -112 38 -92 C60 -82 54 -34 20 -36 C34 -62 24 -116 0 -150z" fill="${b}"/></g>`;
+const home = () => {
+  app.innerHTML = `<header class="hero"><svg viewBox="0 0 1000 400" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+  <circle cx="850" cy="80" r="46" fill="#ffc93c"/><path d="M0 250 C160 170 300 240 460 200 S800 150 1000 220 V400 H0z" fill="#9fd0b4"/><path d="M0 300 C220 230 380 310 600 260 S900 240 1000 280 V400 H0z" fill="#5fa67c"/>
+  ${tree(560, 300, .7, '#3f8a5f', '#2f7350')}${tree(930, 310, 1, '#3f8a5f', '#2f7350')}${tree(660, 318, 1.15, '#2f7a52', '#215f3f')}${tree(840, 345, 1.45, '#1f6b45', '#175336')}
+  <path d="M0 345 C240 300 520 370 1000 325 V400 H0z" fill="#1d5a3c"/>
+  <g transform="translate(735 348)"><path d="M30 2 C66 4 64 -46 40 -50 C30 -52 26 -38 36 -34 C46 -28 38 -12 22 -14z" fill="#b5561f"/><ellipse cx="8" cy="-16" rx="21" ry="23" fill="#d9772f"/><ellipse cx="0" cy="-12" rx="11" ry="16" fill="#ffe3bd"/><circle cx="-8" cy="-46" r="17" fill="#d9772f"/><path d="M-20 -58 l-1 -13 l11 7z M-4 -62 l7 -11 l4 14z" fill="#b5561f"/><circle cx="-13" cy="-48" r="2.8" fill="#17352a"/><circle cx="-24" cy="-43" r="2.4" fill="#17352a"/><path d="M-20 -24 q-9 -9 -1 -15 q9 -1 10 9 q-2 9 -9 6z" fill="#8a5a2b"/><path d="M-25 -35 q7 -9 15 -1z" fill="#5d3a1a"/></g></svg>
+  <div><h1>さんすう<br>パズルの<ruby>森<rt>もり</rt></ruby></h1><p>とけると、<ruby>切<rt>き</rt></ruby>りかぶの<ruby>年輪<rt>ねんりん</rt></ruby>が<ruby>金色<rt>きんいろ</rt></ruby>になるよ。</p><button class="big" id="daily">${db.now ? 'つづきからとく' : 'きょうの5もん'}</button></div></header>
+  <main><div class="stumps">${CHAPTERS.map(c => `<button data-ch="${c.no}">${stump(c)}<span>${rb(c.name)}</span></button>`).join('')}</div>
+  <div class="act" style="margin-top:28px"><button class="sub" id="rec">おうちの<ruby>人<rt>ひと</rt></ruby>へ（<ruby>記録<rt>きろく</rt></ruby>）</button></div></main>`;
+  $('daily').onclick = () => { if (!db.now) startDaily(); go('play'); };
+  $('rec').onclick = () => go('record');
+  app.querySelectorAll('[data-ch]').forEach(b => { b.onclick = () => go('ch-' + b.dataset.ch); });
+};
+const chapter = no => {
+  const c = CHAPTERS[no - 1]; if (!c) return home();
+  app.innerHTML = `<main><div class="bar"><button class="sub" id="back">もどる</button><h2>${rb(c.name)}</h2>${stump(c, 76)}</div>
+  ${c.types.map(t => `<section class="type"><h3>${rb(t.name)}</h3><div class="lv">${[1, 2, 3].map(l => `<button data-t="${t.id}" data-l="${l}" class="${db.won[`${t.id}-${l}`] ? 'won' : ''}" aria-label="${plain(t.name)} レベル${l}">${'★'.repeat(l)}<small>${db.won[`${t.id}-${l}`] ? 'クリア' : ['きほん', 'チャレンジ', 'むずかしい'][l - 1]}</small></button>`).join('')}</div></section>`).join('')}
+  <p>5もんのうち4もんを、ヒントなし・1<ruby>回<rt>かい</rt></ruby>でせいかいすると、クリア。<ruby>問題<rt>もんだい</rt></ruby>は<ruby>毎回<rt>まいかい</rt></ruby>かわるよ。</p></main>`;
+  $('back').onclick = () => go('home');
+  app.querySelectorAll('[data-t]').forEach(b => { b.onclick = () => { begin(Array(SET).fill(0).map(() => [b.dataset.t, +b.dataset.l, seed()]), `${b.dataset.t}-${b.dataset.l}`); go('play'); }; });
+};
+
+// ---- 出題 ----
+const begin = (items, key) => { db.now = { items, key, at: 0, res: [], cur: null }; p = null; save(); };
+const score = l => l.length ? l.filter(x => x.r === 0).length / l.length : null;
+// 今日の5問: 章を散らして、まだの種類と、できていない種類を多めに選ぶ。レベルは直近5問の自力正解率で決める
+const startDaily = () => {
+  const c = TYPES.map(t => { const all = db.log.filter(x => x.t === t.id); let l = 1; for (const k of [1, 2]) { const r = all.filter(x => x.l === k).slice(-5); if (db.won[`${t.id}-${k}`] || (r.length >= 5 && score(r) >= .8)) l = k + 1; else break; } const s = score(all.slice(-10)), fresh = all.length ? 0 : .5; return { t, l, w: (s === null ? 1 : 1.3 - s) + fresh + Math.random() * .9 }; }).sort((a, b) => b.w - a.w);
+  const pick = [], used = new Set(); for (const x of c) { if (pick.length < SET && !used.has(x.t.ch.no)) { used.add(x.t.ch.no); pick.push(x); } }
+  begin(pick.sort((a, b) => a.l - b.l).map(x => [x.t.id, x.l, seed()]), null);
+};
+const load = () => {
+  const n = db.now, [t, l, s] = n.items[n.at]; p = make(t, l, s);
+  n.cur ||= { v: p.kind === 'cells' ? p.ans.map(() => '') : p.start !== undefined ? [p.start] : [], hint: 0, miss: 0, rev: 0, done: null, sec: 0 };
+  st = { sel: 0, bad: [], t0: Date.now() }; if (p.kind === 'cells') st.sel = Math.max(0, n.cur.v.indexOf(''));
+};
+const play = () => {
+  const n = db.now; if (!n) return home(); if (n.at >= n.items.length) return finish();
+  load(); const t = T[p.type];
+  app.innerHTML = `<main id="play"><div class="bar"><button class="sub" id="back">やめる</button><div class="dots" role="img" aria-label="${n.at + 1}もんめ">${n.items.map((_, i) => `<i class="${i < n.res.length ? 'r' + n.res[i] : i === n.at ? 'now' : ''}"></i>`).join('')}</div><span>${rb(t.name)} ${'★'.repeat(p.lv)}</span></div>
+  <p id="q">${rb(p.q)}</p><svg id="board" role="group"></svg><div id="pad"></div><p id="msg" aria-live="polite"></p><div class="act" id="act"></div><div id="note"></div></main>`;
+  $('back').onclick = () => { tick(); save(); go('home'); };
+  const pad = $('pad');
+  if (p.kind === 'cells') { const ks = p.pad || [...'1234567890']; pad.className = p.pad ? 'two' : ''; pad.innerHTML = ks.map(k => `<button data-k="${k}">${k}</button>`).join('') + `<button data-k="del" aria-label="けす"${p.pad ? '' : ' style="grid-column:span 2"'}>けす</button>`; pad.querySelectorAll('button').forEach(b => { b.onclick = () => key(b.dataset.k); }); } else pad.remove();
+  draw(); controls();
+};
+const tick = () => { const c = db.now?.cur; if (c && st && !c.done) { c.sec += Math.min(600, Math.round((Date.now() - st.t0) / 1000)); st.t0 = Date.now(); } };
+const key = k => {
+  const c = db.now.cur; if (c.done || p.kind !== 'cells') return; const cell = p.board.cells.find(x => x.b === st.sel); st.bad = [];
+  if (k === 'del') { if (c.v[st.sel]) c.v[st.sel] = c.v[st.sel].slice(0, -1); else if (st.sel) st.sel--; }
+  else { const d = cell.d || 1, v = d === 1 || c.v[st.sel].length >= d ? k : c.v[st.sel] + k; if (d > 1 && c.v[st.sel].length >= d) return; c.v[st.sel] = v; if (d === 1) { const nx = c.v.indexOf('', st.sel); if (nx >= 0) st.sel = nx; } }
+  save(); draw(); say('');
+};
+const tapT = i => { const c = db.now.cur; if (c.done) return; c.v = c.v.includes(i) ? c.v.filter(x => x !== i) : [...c.v, i]; save(); draw(); say(''); };
+const tapP = i => {
+  const c = db.now.cur; if (c.done) return; const at = c.v.indexOf(i), last = c.v.at(-1);
+  if (at >= 0) c.v = c.v.slice(0, at === c.v.length - 1 && at > (p.start === undefined ? -1 : 0) ? at : at + 1); // さいごをもう一度おすと1つもどる
+  else if (p.free || (p.nb[last].includes(i) && last !== p.end)) c.v = [...c.v, i];
+  save(); draw(); say('');
+};
+const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+const draw = () => {
+  const c = db.now.cur, b = p.board, svg = $('board'), m = 6; svg.setAttribute('viewBox', `${-m} ${-m} ${b.w + 2 * m} ${b.h + 2 * m}`); svg.setAttribute('width', Math.min(640, (b.w + 2 * m) * (b.w < 340 ? 1.15 : 1)));
+  const fs = (s, w, h) => Math.min(h * .56, 30, w / [...s].reduce((a, ch) => a + (ch.charCodeAt(0) > 255 ? 1.02 : .62), .35));
+  let h = '', over = '';
+  for (const k of b.cells) {
+    const X = k.x + k.w / 2, Y = k.y + k.h / 2;
+    if (k.s === 'line') { h += `<path class="ln" d="M${k.x} ${k.y}h${k.w}"/>`; continue; }
+    if (k.s === 'road') { h += `<path class="road" d="M${k.x} ${k.y}l${k.w} ${k.h}"/>`; continue; }
+    if (k.s === 'pin') { h += `<circle class="pin" cx="${X}" cy="${Y}" r="${k.w / 2}"/><text x="${X}" y="${Y}" font-size="20">${k.v}</text>`; continue; }
+    if (k.s === 'txt') { h += `<text x="${X}" y="${Y}" font-size="${fs(k.v, k.w + 4, k.h)}">${esc(k.v)}</text>`; continue; }
+    const v = k.b !== undefined ? c.v[k.b] : k.v, cls = [], act = k.b !== undefined ? `data-b="${k.b}"` : k.t !== undefined ? `data-t="${k.t}"` : k.p !== undefined ? `data-p="${k.p}"` : '';
+    if (act) cls.push('tap'); else cls.push('given'); if (k.b !== undefined) { cls.push('in'); if (k.b === st.sel && !c.done) cls.push('sel'); if (st.bad.includes(k.b)) cls.push('bad'); }
+    const on = (k.t !== undefined && c.v.includes(k.t)) || (k.p !== undefined && c.v.includes(k.p)); if (on) cls.push(k.t !== undefined && !p.mark ? 'off' : 'on');
+    const shape = k.s === 'hex' ? `<path class="c" d="M${X} ${k.y}L${k.x + k.w} ${k.y + k.h / 4}V${k.y + k.h * .75}L${X} ${k.y + k.h}L${k.x} ${k.y + k.h * .75}V${k.y + k.h / 4}z"/>` : k.s === 'dot' ? `<rect x="${k.x}" y="${k.y - 6}" width="${k.w}" height="${k.h + 42}" fill="transparent"/><circle class="c" cx="${X}" cy="${Y}" r="13"/>` : `<rect class="c" x="${k.x}" y="${k.y}" width="${k.w}" height="${k.h}" rx="9"/>`;
+    const label = k.s === 'dot' ? `<text x="${X}" y="${Y + 32}" font-size="20" style="fill:var(--ink)">${v}</text>${on ? `<text x="${X}" y="${Y}" font-size="15">${c.v.indexOf(k.p) + 1}</text>` : ''}` : `<text x="${X}" y="${Y}" font-size="${v ? fs(v, k.w, k.h) : 20}">${esc(v)}</text>`;
+    const cross = on && k.t !== undefined && !p.mark ? `<path class="x" d="M${X - 13} ${Y - 15}l26 30M${X + 13} ${Y - 15}l-26 30"/>` : '';
+    h += `<g class="${cls.join(' ')}" ${act} ${act ? `tabindex="0" role="button" ${k.b === undefined ? `aria-pressed="${on}"` : ''} aria-label="${k.b !== undefined ? `あいているマス${k.b + 1} ${esc(v || '')}` : esc(v)}"` : ''}>${shape}${label}${cross}</g>`;
+  }
+  if (p.kind === 'path' && c.v.length > 1) { const ct = i => { const k = b.cells.find(x => x.p === i); return [k.x + k.w / 2, k.y + k.h / 2]; }; over = c.v.slice(1).map((i, j) => { const [x, y] = ct(c.v[j]), [X, Y] = ct(i); return p.free ? `<path class="way" d="M${x} ${y - 14}Q${(x + X) / 2} ${y - 20 - Math.abs(X - x) * .85} ${X} ${Y - 14}"/>` : `<path class="way" style="stroke-width:14;opacity:.35" d="M${x} ${y}L${X} ${Y}"/>`; }).join(''); }
+  const f = document.activeElement?.closest?.('#board g'), fk = f && ['b', 't', 'p'].map(a => f.dataset[a] !== undefined && `[data-${a}="${f.dataset[a]}"]`).find(Boolean);
+  svg.innerHTML = h + over;
+  svg.querySelectorAll('.tap').forEach(g => { const d = g.dataset, fn = () => { if (d.b !== undefined) { if (!c.done) { st.sel = +d.b; draw(); } } else if (d.t !== undefined) tapT(+d.t); else tapP(+d.p); }; g.onclick = fn; g.onkeydown = e => { if (e.key === 'Enter' && d.b !== undefined) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); fn(); } }; });
+  if (fk) svg.querySelector(fk)?.focus({ preventScroll: true });
+};
+const say = (s, c = '') => { const m = $('msg'); m.className = c; m.innerHTML = rb(s); };
+const controls = () => {
+  const c = db.now.cur, a = $('act'), hints = p.hints.slice(0, c.hint).map((x, i) => `<p>ヒント${i + 1}　${rb(x)}</p>`).join('');
+  $('note').innerHTML = hints + (c.done !== null ? `<p class="sol">こたえ　${rb(p.sol)}</p>` : '');
+  if (c.done !== null) { $('pad')?.remove(); a.innerHTML = `<button class="big" id="next">${db.now.at + 1 < db.now.items.length ? 'つぎへ' : 'けっかへ'}</button>`; $('next').onclick = next; $('next').focus({ preventScroll: true }); return; }
+  a.innerHTML = `<button class="sub" id="hint">${c.hint < 2 ? `ヒント${c.hint + 1}` : p.kind === 'cells' ? '1マスおしえて' : '1つおしえて'}</button><button class="big" id="ok">こたえあわせ</button>${c.miss >= 2 || c.rev ? '<button class="sub" id="give">こたえを<ruby>見<rt>み</rt></ruby>る</button>' : ''}`;
+  $('ok').onclick = judge; $('hint').onclick = hint; if ($('give')) $('give').onclick = () => done(2);
+};
+const hint = () => {
+  const c = db.now.cur;
+  if (c.hint < 2) c.hint++;
+  else {
+    c.rev++; st.bad = [];
+    if (p.kind === 'cells') { const i = p.ans.findIndex((x, j) => c.v[j] === '' || (/^\d/.test(x) ? +c.v[j] !== +x : c.v[j] !== x)); if (i >= 0) { c.v[i] = p.ans[i]; const e = c.v.indexOf(''); st.sel = e >= 0 ? e : i; } }
+    else if (p.kind === 'toggle') { const wrong = c.v.find(x => !p.ans.includes(x)); c.v = wrong !== undefined ? c.v.filter(x => x !== wrong) : [...c.v, ...p.ans.filter(x => !c.v.includes(x)).slice(0, 1)]; }
+    else { let i = 0; while (i < c.v.length && c.v[i] === p.ans[i]) i++; c.v = p.ans.slice(0, i + 1); }
+  }
+  save(); draw(); controls();
+};
+const judge = () => {
+  const c = db.now.cur;
+  if (p.kind === 'cells' && c.v.includes('')) { st.sel = c.v.indexOf(''); draw(); return say('まだあいているマスがあるよ。'); }
+  if (p.kind !== 'cells' && c.v.length <= (p.start === undefined ? 0 : 1)) return say('{盤面|ばんめん}をタップしてえらぼう。');
+  if (check(p, c.v)) return done(c.miss || c.hint || c.rev ? 1 : 0);
+  c.miss++;
+  if (c.miss >= 2 && p.kind === 'cells') st.bad = p.ans.map((x, i) => (/^\d/.test(x) ? +c.v[i] !== +x : c.v[i] !== x) ? i : -1).filter(i => i >= 0);
+  save(); draw(); controls(); say(c.miss >= 2 && p.kind === 'cells' ? '{色|いろ}のついたマスを{見直|みなお}そう。' : 'おしい。もういちど{考|かんが}えてみよう。', 'ng');
+};
+const done = r => {
+  tick(); const c = db.now.cur, n = db.now; c.done = r; c.v = [...p.ans]; st.bad = [];
+  n.res.push(r); db.log.push({ t: p.type, l: p.lv, r, s: c.sec, d: today() }); db.log = db.log.slice(-4000);
+  if (n.key && n.res.length === n.items.length && n.res.filter(x => x === 0).length >= 4) { n.fresh = !db.won[n.key]; db.won[n.key] = 1; }
+  save(); draw(); controls(); say(r === 2 ? '{解|と}きかたを{見|み}てみよう。' : r ? 'せいかい！ さいごまで{考|かんが}えたね。' : 'せいかい！', r === 2 ? '' : 'ok');
+};
+const next = () => { db.now.at++; db.now.cur = null; save(); play(); scrollTo(0, 0); };
+const finish = () => {
+  const n = db.now, ok = n.res.filter(r => r === 0).length, won = n.key && ok >= 4, [t, l] = n.key ? [T[n.key.split('-')[0]], +n.key.split('-')[1]] : []; db.now = null; save();
+  app.innerHTML = `<main><div class="end">${t ? stump(t.ch) : ''}<h2>${won ? (n.fresh ? '<ruby>年輪<rt>ねんりん</rt></ruby>が1つふえた' : 'クリア') : 'おしまい'}</h2><p>ヒントなし・1<ruby>回<rt>かい</rt></ruby>でせいかい：${n.items.length}もん<ruby>中<rt>ちゅう</rt></ruby>${ok}もん</p>
+  <div class="act">${t ? `<button class="big" id="a">${won && l < 3 ? `${'★'.repeat(l + 1)}にすすむ` : 'もう5もん'}</button>` : '<button class="big" id="a">もう5もん</button>'}<button class="sub" id="b"><ruby>森<rt>もり</rt></ruby>へもどる</button></div></div></main>`;
+  $('a').onclick = () => { if (t) { const L = won && l < 3 ? l + 1 : l; begin(Array(SET).fill(0).map(() => [t.id, L, seed()]), `${t.id}-${L}`); } else startDaily(); go('play'); };
+  $('b').onclick = () => go('home');
+};
+
+// ---- 記録（保護者用） ----
+const record = () => {
+  const L = db.log, days = new Set(L.map(x => x.d)).size, med = l => { const s = l.map(x => x.s).sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : 0; }, pc = x => Math.round(x * 100) + '%';
+  app.innerHTML = `<main><div class="bar"><button class="sub" id="back">もどる</button><h2>学習の記録</h2></div>
+  ${L.length ? `<div class="sums"><div><b>${L.length}問</b>解いた数</div><div><b>${pc(score(L))}</b>自力正解率</div><div><b>${days}日</b>取り組んだ日数</div></div><div class="scroll"><table><thead><tr><th>種類</th><th>★</th><th>問題数</th><th>自力正解率</th><th>時間</th></tr></thead><tbody>${TYPES.flatMap(t => [1, 2, 3].map(l => [t, l, L.filter(x => x.t === t.id && x.l === l)])).filter(x => x[2].length).map(([t, l, r]) => `<tr><td>${plain(t.name)}</td><td>${l}</td><td>${r.length}</td><td><span class="meter"><i style="width:${pc(score(r))}"></i></span>${pc(score(r))}</td><td>${med(r)}秒</td></tr>`).join('')}</tbody></table></div>` : '<p>まだ記録がありません。1問解くと、種類とレベルごとの正解率と時間がここに出ます。</p>'}
+  <p style="margin-top:18px;font-size:15px">自力正解率は、ヒントなし・1回目で正解した割合。時間は中央値。「きょうの5もん」は、まだ解いていない種類と自力正解率の低い種類を優先して選びます。記録はこの端末のブラウザだけに残り、ほかの端末とは共有されません。</p></main>`;
+  $('back').onclick = () => go('home');
+};
+const route = () => { const h = location.hash.slice(1); scrollTo(0, 0); if (h === 'play' && db.now) play(); else if (h === 'record') record(); else if (/^ch-\d+$/.test(h)) chapter(+h.slice(3)); else home(); };
+addEventListener('hashchange', route);
+addEventListener('pagehide', () => { tick(); save(); });
+addEventListener('keydown', e => {
+  if (!$('play') || !db.now?.cur || db.now.cur.done !== null || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (p.pad ? '+-'.includes(e.key) : /^\d$/.test(e.key)) key(p.pad ? (e.key === '+' ? '+' : '−') : e.key);
+  else if (e.key === 'Backspace') { e.preventDefault(); key('del'); }
+  else if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') { e.preventDefault(); judge(); }
+});
+route();
+}
+</script>
+</body>
+</html>
